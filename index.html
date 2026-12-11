@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Перегруппировка требований к ЦИМ АГР по проверкам</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#6b7385; --line:#dde1e8;
+  --s0:#3b6fb6; --s1:#2f9a8a; --s2:#c07a2c; --s3:#8a5bb5; --s4:#c2475c;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 20px 10px}
+h1{font-size:17px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:12.5px}
+.ctrl{display:flex;gap:22px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.slider{flex:1 1 520px;min-width:360px}
+.ticks{display:grid;grid-template-columns:repeat(6,1fr);font-size:12px;color:var(--muted);margin-top:2px}
+.ticks span{text-align:center;cursor:pointer;user-select:none}
+.ticks span b{display:block;font-size:15px;color:var(--ink)}
+.ticks span.on{color:var(--ink);font-weight:600}
+.ticks span.on b{color:#0d5bd7}
+input[type=range]{width:100%;margin:0;accent-color:#0d5bd7}
+.big{min-width:190px}
+.big .n{font-size:30px;font-weight:700;line-height:1}
+.big .t{font-size:12.5px;color:var(--muted)}
+.about{font-size:13px;max-width:440px}
+.about b{display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted);align-items:center}
+.legend .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend .chip,.legend .old{margin-right:5px}
+@media (max-width:900px){header{position:static}main{grid-template-columns:1fr}}
+main{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:12px;padding:14px 20px 40px;align-items:start}
+.lane{min-width:0}
+.lane h2{font-size:13px;margin:0 0 3px;padding:6px 10px;border-radius:8px;color:#fff}
+.lane .lw{font-size:11.5px;color:var(--muted);margin:0 2px 8px}
+.card{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:7px 9px 8px;margin-bottom:8px;cursor:pointer}
+.card:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.card .path{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .nm{font-weight:600;font-size:13px}
+.card .why{font-size:11.5px;color:var(--muted);margin-top:2px}
+.card .meta{font-size:11px;color:var(--muted);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.chip{display:inline-block;font-size:10.5px;padding:1px 5px;border-radius:4px;background:var(--c);color:#fff;border:1px solid var(--c);white-space:nowrap}
+.chip.rec{background:#fff;color:var(--c);border-style:dashed}
+.chip.dop{background:repeating-linear-gradient(135deg,var(--c) 0 3px,rgba(255,255,255,.55) 3px 6px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.6)}
+.chip.out{background:#9aa1ad;border-color:#9aa1ad}
+.olds{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.old{font-size:10px;padding:0 4px;border-radius:3px;border:1px solid #b9c0cc;color:#4a5263;background:#f1f3f6}
+.old.none{border-style:dashed;color:#a33;border-color:#e0a4a4;background:#fff6f6}
+.list{display:none;margin:6px 0 0;padding:0;list-style:none;font-size:12px}
+.card.open .list{display:block}
+.list li{padding:3px 0;border-top:1px dotted var(--line)}
+.list li code{font-size:11px;color:var(--muted);margin-right:4px}
+.card.single .chips{display:none}
+#tip{position:fixed;pointer-events:none;background:#1d2330;color:#fff;font-size:12px;padding:6px 8px;border-radius:6px;max-width:360px;display:none;z-index:20}
+footer{padding:0 20px 30px;color:var(--muted);font-size:12px;max-width:1100px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Перегруппировка требований к ЦИМ АГР по проверкам</h1>
+  <div class="sub" id="src"></div>
+  <div class="ctrl">
+    <div class="slider">
+      <input id="lv" type="range" min="0" max="5" step="1" value="2" aria-label="Порог склеивания">
+      <div class="ticks" id="ticks"></div>
+    </div>
+    <div class="big"><div class="n" id="cnt"></div><div class="t" id="cntt"></div></div>
+    <div class="about" id="about"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+</header>
+<main id="board"></main>
+<footer id="foot"></footer>
+<div id="tip"></div>
+<script src="data.js"></script>
+<script>
+const D = window.REGROUP;
+const COLORS = ["var(--s0)","var(--s1)","var(--s2)","var(--s3)","var(--s4)"];
+const KINDNAME = {S:"стадия",M:"модуль",G:"группа",C:"проверка",R:"правило"};
+const stageIdx = Object.fromEntries(D.stages.map((s,i)=>[s,i]));
+const $ = id => document.getElementById(id);
+const plural = (n, a, b, c) => { const m10=n%10, m100=n%100; return m10==1&&m100!=11?a:(m10>=2&&m10<=4&&(m100<10||m100>=20)?b:c); };
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+$("src").textContent = "Источник: " + D.source + ". Требования разобраны и сгруппированы ИИ; порог склеивания меняется ползунком.";
+
+// шкала уровней
+$("ticks").innerHTML = D.levels.map((l,i)=>`<span data-l="${i}"><b>${l.count}</b>${l.name}</span>`).join("");
+$("ticks").onclick = e => { const s = e.target.closest("span"); if (s) setLevel(+s.dataset.l); };
+
+// легенда
+$("legend").innerHTML =
+  D.stages.map((s,i)=>`<span><i class="sw" style="background:${COLORS[i]}"></i>${esc(D.groups[s].name)}</span>`).join("") +
+  `<span><i class="chip" style="--c:#555">4.1.2</i>обязательное</span>` +
+  `<span><i class="chip rec" style="--c:#555">4.8.2</i>рекомендация</span>` +
+  `<span><i class="chip dop" style="--c:#555">4.6.5</i>допущение</span>` +
+  `<span><i class="chip out">6.2.2</i>не проверяется по файлам</span>` +
+  `<span><i class="old">IFC-01</i>текущая проверка с этим пунктом</span>` +
+  `<span><i class="old none">нет</i>в текущем делении пункта нет</span>`;
+
+function chipCls(r){ return r.flags.includes("вне") ? "out" : r.flags.includes("рек") ? "rec" : r.flags.includes("доп") ? "dop" : ""; }
+function flagWord(r){ return r.flags.map(f=>({рек:"рекомендация",доп:"допущение",вне:"не по файлам"}[f])).join(", "); }
+
+function groupsAt(L){
+  const map = new Map();
+  for (const r of D.reqs){
+    const k = r.lv[L];
+    if (!map.has(k)) map.set(k, {key:k, reqs:[], stage:stageIdx[r.lv[5]], r0:r});
+    map.get(k).reqs.push(r);
+  }
+  return [...map.values()];
+}
+
+function cardHTML(g, L){
+  const c = COLORS[g.stage];
+  const olds = [...new Set(g.reqs.flatMap(r=>r.old))];
+  let name, path = "", why = "", kind = "";
+  if (L === 0){
+    const r = g.r0;
+    name = r.text;
+    const parent = D.groups[r.lv[2]];
+    path = "п. " + r.id + " · " + parent.name;
+  } else {
+    const gr = D.groups[g.key];
+    name = gr.name; why = gr.why; kind = KINDNAME[gr.kind];
+    // путь: имена уровней выше текущего (до модуля), без стадии — она в заголовке колонки
+    const r = g.reqs[0], seen = new Set([gr.name]), up = [];
+    for (let i = L+1; i <= 4; i++){ const n = D.groups[r.lv[i]].name; if (!seen.has(n)) { seen.add(n); up.unshift(n); } }
+    path = up.join(" › ");
+  }
+  const chips = g.reqs.map(r=>`<span class="chip ${chipCls(r)}" data-id="${esc(r.id)}" data-tip="${esc("п. "+r.id+": "+r.text+(r.flags.length?" ("+flagWord(r)+")":""))}">${esc(r.id)}</span>`).join("");
+  const oldHTML = olds.length ? olds.map(o=>`<span class="old">${esc(o)}</span>`).join("") : `<span class="old none">нет в текущем делении</span>`;
+  const n = g.reqs.length;
+  const list = L>0 ? `<ul class="list">${g.reqs.map(r=>`<li><code>${esc(r.id)}</code>${esc(r.text)}${r.flags.length?` <i>(${flagWord(r)})</i>`:""}</li>`).join("")}</ul>` : "";
+  return `<div class="card ${L===0?"single":""}" style="--c:${c}" data-key="${esc(g.key)}">
+    ${path?`<div class="path" title="${esc(path)}">${esc(path)}</div>`:""}
+    <div class="nm">${esc(name)}</div>
+    ${why?`<div class="why">${esc(why)}</div>`:""}
+    ${L>0?`<div class="meta">${kind} · ${n} ${plural(n,"требование","требования","требований")}</div>`:""}
+    <div class="chips">${chips}</div>
+    <div class="olds">${oldHTML}</div>
+    ${list}
+  </div>`;
+}
+
+let cur = -1;
+function setLevel(L){
+  L = Math.max(0, Math.min(5, L));
+  // FLIP: запомнить положения карточек требований
+  const before = new Map();
+  document.querySelectorAll(".chip[data-id]").forEach(el=>before.set(el.dataset.id, el.getBoundingClientRect()));
+  cur = L; $("lv").value = L;
+  document.querySelectorAll("#ticks span").forEach(s=>s.classList.toggle("on", +s.dataset.l === L));
+  const lev = D.levels[L];
+  $("cnt").textContent = lev.count;
+  $("cntt").textContent = (L===0 ? "проверок, если на каждое требование своя" : L===5 ? "проверок при минимальном делении" : plural(lev.count,"проверка","проверки","проверок") + " на уровне «" + lev.name + "»");
+  $("about").innerHTML = `<b>Уровень ${L}: ${lev.name}</b>${esc(lev.about)}`;
+  const gs = groupsAt(L);
+  $("board").innerHTML = D.stages.map((s,i)=>{
+    const lane = gs.filter(g=>g.stage===i);
+    const nreq = lane.reduce((a,g)=>a+g.reqs.length,0);
+    return `<section class="lane"><h2 style="background:${COLORS[i]}">${esc(D.groups[s].name)}</h2>
+      <div class="lw">${lane.length} ${plural(lane.length,"проверка","проверки","проверок")} · ${nreq} ${plural(nreq,"требование","требования","требований")}</div>
+      ${lane.map(g=>cardHTML(g,L)).join("")}</section>`;
+  }).join("");
+  if (L===0) return;
+  document.querySelectorAll(".chip[data-id]").forEach(el=>{
+    const b = before.get(el.dataset.id); if (!b) return;
+    const a = el.getBoundingClientRect();
+    const dx = b.left - a.left, dy = b.top - a.top;
+    if (Math.abs(dx)+Math.abs(dy) < 1) return;
+    el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:420,easing:"cubic-bezier(.2,.7,.2,1)"});
+  });
+}
+
+$("lv").oninput = e => setLevel(+e.target.value);
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight" || e.key === "+") setLevel(cur+1);
+  if (e.key === "ArrowLeft" || e.key === "-") setLevel(cur-1);
+});
+$("board").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) c.classList.toggle("open"); });
+const tip = $("tip");
+document.addEventListener("mousemove", e => {
+  const t = e.target.closest("[data-tip]");
+  if (!t){ tip.style.display="none"; return; }
+  tip.textContent = t.dataset.tip; tip.style.display="block";
+  const x = Math.min(e.clientX+14, innerWidth-380); tip.style.left = x+"px"; tip.style.top = (e.clientY+16)+"px";
+});
+
+const noOld = D.reqs.filter(r=>!r.old.length).length;
+$("foot").innerHTML = `Как читать. Ползунок задаёт, насколько крупно склеиваются требования в одну проверку: слева каждое требование проверяется отдельно, справа всё сведено к пяти этапам приёмки, меньше которых делить нельзя (отказ на одном этапе не должен прятаться внутри другого). Колонки — эти пять этапов, цвет карточки по ним. Подпись карточки меняется вместе с уровнем, серая строка над ней показывает, куда карточка входит на верхних уровнях. Щелчок по карточке раскрывает тексты требований. Плашки снизу — проверки текущего деления, в карточках которых указан этот пункт; ${noOld} ${plural(noOld,"требование","требования","требований")} из ${D.reqs.length} в текущем делении не упомянуты. Стрелки ← → тоже переключают уровень.`;
+
+setLevel(2);
+</script>
+</body>
+</html>
