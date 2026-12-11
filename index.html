@@ -102,6 +102,7 @@ $("legend").innerHTML =
   `<span><i class="old">IFC-01</i>текущая проверка с этим пунктом</span>` +
   `<span><i class="old none">нет</i>в текущем делении пункта нет</span>`;
 
+const lab = r => /^\d/.test(r.id) ? "п. " + r.id : r.id.startsWith("прил") ? r.id : "табл. " + r.id;
 function chipCls(r){ return r.flags.includes("вне") ? "out" : r.flags.includes("рек") ? "rec" : r.flags.includes("доп") ? "dop" : ""; }
 function flagWord(r){ return r.flags.map(f=>({рек:"рекомендация",доп:"допущение",вне:"не по файлам"}[f])).join(", "); }
 
@@ -123,7 +124,7 @@ function cardHTML(g, L){
     const r = g.r0;
     name = r.text;
     const parent = D.groups[r.lv[2]];
-    path = "п. " + r.id + " · " + parent.name;
+    path = lab(r) + " · " + parent.name;
   } else {
     const gr = D.groups[g.key];
     name = gr.name; why = gr.why; kind = KINDNAME[gr.kind];
@@ -132,7 +133,7 @@ function cardHTML(g, L){
     for (let i = L+1; i <= 4; i++){ const n = D.groups[r.lv[i]].name; if (!seen.has(n)) { seen.add(n); up.unshift(n); } }
     path = up.join(" › ");
   }
-  const chips = g.reqs.map(r=>`<span class="chip ${chipCls(r)}" data-id="${esc(r.id)}" data-tip="${esc("п. "+r.id+": "+r.text+(r.flags.length?" ("+flagWord(r)+")":""))}">${esc(r.id)}</span>`).join("");
+  const chips = g.reqs.map(r=>`<span class="chip ${chipCls(r)}" data-id="${esc(r.id)}" data-tip="${esc(lab(r)+": "+r.text+(r.flags.length?" ("+flagWord(r)+")":""))}">${esc(r.id)}</span>`).join("");
   const oldHTML = olds.length ? olds.map(o=>`<span class="old">${esc(o)}</span>`).join("") : `<span class="old none">нет в текущем делении</span>`;
   const n = g.reqs.length;
   const list = L>0 ? `<ul class="list">${g.reqs.map(r=>`<li><code>${esc(r.id)}</code>${esc(r.text)}${r.flags.length?` <i>(${flagWord(r)})</i>`:""}</li>`).join("")}</ul>` : "";
