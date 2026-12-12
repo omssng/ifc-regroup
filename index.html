@@ -331,7 +331,7 @@ function drawGraph(L){
   // на уровне стадий по одному блоку в слое: ставим их в шахматном порядке, чтобы связи через слой не прятались за блоками
   const zig = cols.every(c => c.length === 1), col = new Map(cols.flatMap((c,d) => c.map(k => [k,d])));
   if (zig){
-    const drop = Math.max(...h.values()) + 210, pad = 30 * (cols.length - 3), step = NW + 70;
+    const drop = (Math.max(...h.values()) + 210) / 2, pad = 30 * (cols.length - 3), step = NW + 70;
     best.heads = best.heads.map(([,d]) => [d*step, d]); best.W = (cols.length-1)*step + NW;
     best.P.forEach((p,k)=>{ p.row = col.get(k) % 2; p.x = col.get(k) * step; p.y = p.row * drop; p.s = [k]; });
     best.H = TOP + pad*2 + drop + Math.max(...h.values());
