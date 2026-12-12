@@ -85,19 +85,19 @@
   svg.innerHTML = `<defs>${marks}</defs>${edges}${nodes}`;
 
   const body = document.body, btn = document.getElementById("sideBtn"), stub = document.getElementById("stub");
-  let current = "m241";
+  let current = window.REGROUP_MODULE;
   function choose(id){
     current = id;
     svg.querySelectorAll(".sn").forEach(g => g.classList.toggle("on", g.dataset.id === id));
     svg.querySelectorAll(".part").forEach(g => g.classList.toggle("on", g.dataset.part === id));
     const part = PARTS.find(q => q[0] === id);
-    const off = id !== "m241";
-    body.dataset.mod = off ? "other" : "ifc";
+    const off = !window.MODS[id];
+    body.dataset.mod = off ? "other" : "ready";
     stub.hidden = !off;
     if (off) stub.querySelector("h2").textContent = part ? `Транспорт (СТО): ${part[2]}` : N.find(n => n[0] === id)[5].join(" ");
     // шапка окрашивается в цвет выбранного модуля
     document.documentElement.style.setProperty("--mc", N.find(n => n[0] === (part ? "m22" : id))[6]);
-    dispatchEvent(new Event("modulechange"));
+    dispatchEvent(new CustomEvent("modulechange", {detail:id}));
   }
   // середина транспорта подсвечивает все его связи, боковая часть только свои и общие
   const hover = ids => svg.querySelectorAll(".se").forEach(p => {

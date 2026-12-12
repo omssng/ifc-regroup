@@ -78,7 +78,6 @@ header:has(:focus-visible) .ticks button,header:has(:focus-visible) #mode{opacit
 
 /* какие файлы нужны: плашки столбиком у левого края, как в графе зависимостей */
 .pill{display:block;flex:none;width:26px;height:14px;border-radius:7px;background:var(--c);color:#fff;font:700 9.5px/14px system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;letter-spacing:.02em}
-.t-TRM{--c:#6b778c}.t-XML{--c:#a855c8}.t-BCF{--c:#d08a12}.t-DWG{--c:#1f8fc4}.t-АР{--c:#e5334f}.t-ПС{--c:#12a57a}.t-БФ{--c:#5b5fd6}
 .ft{position:absolute;left:5px;display:flex;flex-direction:column;gap:1.5px}
 .card{position:relative}
 .card .ft{top:8px}
@@ -205,7 +204,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
   <div class="seg" id="mode"><button data-m="t">Карточки</button><button data-m="g">Граф</button></div>
 </header>
 <div id="tables"><div id="board"></div></div>
-<div id="stub" hidden><h2></h2><div>Проверки этого модуля здесь пока не разложены.<br>Сейчас заполнен только IFC-чекер.</div></div>
+<div id="stub" hidden><h2></h2><div>Проверки этого модуля здесь пока не разложены.<br>Сейчас заполнены IFC-чекер и модуль «ФЛК и комплектность».</div></div>
 <div id="graph" hidden>
   <div id="world"></div>
   <aside id="panel" hidden></aside>
@@ -216,8 +215,25 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 </div>
 <div id="tip" hidden></div>
 <script src="data.js?v=82e588ff"></script>
+<script src="data-flk.js?v=bc90ac5b"></script>
 <script>
-const D = window.REGROUP;
+// модули, у которых есть разложенные проверки; подписи, зависящие от модуля, лежат в ui
+const IFC_UI = {
+  title:"Перегруппировка требований к ЦИМ АГР по проверкам",
+  files:{TRM:["контейнер TRM","#6b778c"], XML:["ведомость и ТЭП","#a855c8"], BCF:["аннотации","#d08a12"], DWG:["2D-документация","#1f8fc4"], "АР":["ЦИМ АР","#e5334f"], "ПС":["ЦИМ ПС","#12a57a"], "БФ":["ЦИМ БФ","#5b5fd6"]},
+  flags:{рек:["rec","рекомендация"], доп:["dop","допущение"], вне:["out","по файлам не проверить"]},
+  refTitle:"текущая проверка", refExample:"IFC-25",
+  noneExample:"нет", noneTitle:"в текущих карточках нет", noneAll:"нет в текущем делении", noneSome:"новых: ", noneTip:"Нет в текущих карточках: ",
+  chips:["4.3.1.1","4.8.2","4.6.5","6.2.2"], chipNames:["обязательное","рекомендация","допущение","по файлам не проверить"],
+  repName:"IFC на отчёт",
+};
+const MODS = window.MODS = {m241: window.REGROUP, m11: window.REGROUP_FLK};
+IFC_UI.about = `<p>Источник: ${MODS.m241.source}. Требования разобраны и сгруппированы ИИ, черновик для обсуждения.</p>
+<p>${MODS.m241.reqs.filter(r=>r.new).length} из ${MODS.m241.reqs.length} требований в текущих карточках не упомянуты. «Контейнер TRM» и «Открытие IFC-файла» ни с чем не склеиваются.</p>`;
+MODS.m241.ui = IFC_UI;
+const HASH = location.hash.match(/^#(flk-)?(graph|tables)-([0-5])$/);
+window.REGROUP_MODULE = HASH && HASH[1] ? "m11" : "m241";
+let D = MODS[window.REGROUP_MODULE], modId = window.REGROUP_MODULE;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const plural = (n, a, b, c) => { const d=n%10, h=n%100; return d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c; };
@@ -230,16 +246,12 @@ const EDGE = {
 };
 const color = st => `var(--s${D.stages.indexOf(st)})`;
 const lab = r => (/^\d/.test(r.id) ? "п. " : /^[АБ]\./.test(r.id) ? "табл. " : "") + r.id;
-const FLAG = {рек:["rec","рекомендация"],доп:["dop","допущение"],вне:["out","по файлам не проверить"]};
-const flagOf = r => FLAG[["вне","рек","доп"].find(f=>r.flags.includes(f))] || ["",""];
+const flagOf = r => D.ui.flags[["вне","рек","доп"].find(f=>r.flags.includes(f))] || ["",""];
 const tipOf = r => `${lab(r)}: ${r.text}${flagOf(r)[1]?` (${flagOf(r)[1]})`:""}`;
-const nNew = D.reqs.filter(r=>r.new).length;
-const ABOUT = `<p>Источник: ${D.source}. Требования разобраны и сгруппированы ИИ, черновик для обсуждения.</p>
-<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку, стрелки ← → тоже его двигают. «Контейнер TRM» и «Открытие IFC-файла» ни с чем не склеиваются.</p>
-<p>${nNew} из ${D.reqs.length} требований в текущих карточках не упомянуты. Щелчок по карточке показывает тексты требований.</p>`;
-const FT = {TRM:"контейнер TRM", XML:"ведомость и ТЭП", BCF:"аннотации", DWG:"2D-документация", "АР":"ЦИМ АР", "ПС":"ЦИМ ПС", "БФ":"ЦИМ БФ"};
-const filesOf = rs => Object.keys(FT).filter(f => rs.some(r => r.files.includes(f)));
-const pills = (rs, cls) => { const f = filesOf(rs); return `<div class="${cls}" data-tip="${esc("Нужны файлы: " + f.map(x=>FT[x]).join(", "))}">${f.map(x=>`<i class="pill t-${x}">${x}</i>`).join("")}</div>`; };
+const aboutText = () => D.ui.about + `<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку, стрелки ← → тоже его двигают. Щелчок по карточке показывает тексты требований.</p>`;
+const filesOf = rs => Object.keys(D.ui.files).filter(f => rs.some(r => r.files.includes(f)));
+const pill = f => `<i class="pill" style="--c:${D.ui.files[f][1]}">${f}</i>`;
+const pills = (rs, cls) => { const f = filesOf(rs); return `<div class="${cls}" data-tip="${esc("Нужны: " + f.map(x=>D.ui.files[x][0]).join(", "))}">${f.map(pill).join("")}</div>`; };
 let BG = "#f2f2f3";   // цвет фона, меняется в подвале до перезагрузки страницы
 const S = {L:2, m:"t", sel:null, show:{files:true, ifc:true, none:true}};
 try { Object.assign(S.show, JSON.parse(localStorage.getItem("regroup-show") || "{}")); } catch (e) {}
@@ -255,8 +267,8 @@ function groupsAt(L){
 }
 const chips = rs => `<div class="chips">${rs.map(r=>`<span class="chip ${flagOf(r)[0]}" data-id="${esc(r.id)}" data-tip="${esc(tipOf(r))}">${esc(r.id)}</span>`).join("")}</div>`;
 function olds(rs){
-  const o = rs.flatMap(r=>r.ifc), n = rs.filter(r=>r.new).length;
-  const none = n ? `<span class="old none" data-tip="${esc("Нет в текущих карточках: " + rs.filter(r=>r.new).map(r=>r.id).join(", "))}">${n===rs.length ? "нет в текущем делении" : "новых: " + n}</span>` : "";
+  const o = [...new Set(rs.flatMap(r=>r.ifc))], n = rs.filter(r=>r.new).length;
+  const none = n ? `<span class="old none" data-tip="${esc(D.ui.noneTip + rs.filter(r=>r.new).map(r=>r.id).join(", "))}">${n===rs.length ? D.ui.noneAll : D.ui.noneSome + n}</span>` : "";
   return o.length || n ? `<div class="olds">${o.map(x=>`<span class="old" data-tip="${esc(x + ": " + D.ifcNames[x])}">${esc(x)}</span>`).join("")}${none}</div>` : "";
 }
 const list = rs => `<ul class="list">${rs.map(r=>`<li><b>${esc(lab(r))}</b> ${esc(r.text)}${flagOf(r)[1]?` <i>(${flagOf(r)[1]})</i>`:""}</li>`).join("")}</ul>`;
@@ -294,7 +306,7 @@ function drawTables(L){
 const NW = 214, GX = 200, SX = 12, GY = 12, TOP = 30;   // GX между слоями, SX между колонками одного слоя
 let G = null, T = {x:0,y:0,k:1}, own = false, size = null;
 // узел «на отчёт»: замыкает граф на любом уровне; связи к нему от всех блоков видны только при наведении и выборе
-const REP = "__rep", REP_NAME = "IFC на отчёт";
+const REP = "__rep";
 function drawGraph(L){
   const GL = Math.max(2, L), g = D.graphs[GL], gs = groupsAt(GL), W = $("world");
   const rows = k => {
@@ -307,8 +319,12 @@ function drawGraph(L){
   W.innerHTML = `<svg></svg>` + g.cols.flat().map(k=>{ const q = gs.get(k);
     return `<div class="node f" data-k="${esc(k)}" style="--c:${color(q.st)};--n:${filesOf(q.reqs).length}">${pills(q.reqs,"ft")}<div class="nm">${esc(D.groups[k].name)}</div>
       ${rows(k) || `<div class="meta">${nReq(q.reqs.length)}</div>`}${olds(q.reqs)}</div>`; }).join("")
-    + `<div class="node rep" data-k="${REP}"><div class="nm">${REP_NAME}</div><div class="meta">итог всех проверок для эксперта</div></div>`;
-  const cols = [...g.cols, [REP]];
+    + `<div class="node rep" data-k="${REP}"><div class="nm">${D.ui.repName}</div><div class="meta">итог всех проверок для эксперта</div></div>`;
+  // когда блоков мало, каждый получает свою колонку, чтобы на шахматной раскладке связи не прятались за соседями
+  const flat = g.cols.flat(), split = flat.length <= 8 && g.cols.some(c => c.length > 1);
+  const layers = split ? flat.map(k=>[k]) : g.cols;
+  const layerNo = split ? g.cols.flatMap((c,d) => c.map((_,i) => i ? 0 : d+1)) : g.cols.map((_,d) => d+1);
+  const cols = [...layers, [REP]];
   const el = new Map([...W.querySelectorAll(".node")].map(e=>[e.dataset.k, e])), h = new Map([...el].map(([k,e])=>[k,e.offsetHeight]));
   // высота слоя подбирается так, чтобы граф крупнее всего вписался в окно; длинный слой складывается в подколонки
   const box = $("graph").getBoundingClientRect();
@@ -345,7 +361,7 @@ function drawGraph(L){
   };
   best.P.forEach(p=>{ const full = p.s.reduce((a,k)=>a+h.get(k)+GY, 0); p.off = zig ? TOP + 30*(cols.length-3) : TOP + (best.H - TOP - full)/2; });
   best.P.forEach((p,k)=>{ p.y += p.off; const e = el.get(k); e.style.left = p.x+"px"; e.style.top = p.y+"px"; });
-  best.heads.forEach(([x,d])=>W.insertAdjacentHTML("beforeend", `<div class="ch" style="left:${x}px">${d < g.cols.length ? "Слой " + (d+1) : "Отчёт"}</div>`));
+  best.heads.forEach(([x,d])=>W.insertAdjacentHTML("beforeend", `<div class="ch" style="left:${x}px">${d < layers.length ? (layerNo[d] ? "Слой " + layerNo[d] : "") : "Отчёт"}</div>`));
   const svg = W.querySelector("svg"); svg.setAttribute("width", best.W); svg.setAttribute("height", best.H);
   const mk = [...Object.keys(EDGE),"back"].map(k=>`<marker id="m-${k}" viewBox="0 -4 8 8" refX="8" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,-4L8,0L0,4Z" fill="var(--k-${k})"/></marker>`).join("");
   svg.innerHTML = `<defs>${mk}</defs>` + g.edges.map((e,i)=>{
@@ -399,7 +415,7 @@ function select(k){
   $("world").querySelectorAll(".node").forEach(n=>{ n.classList.toggle("sel", n.dataset.k === k); if (n.dataset.k === k) cloud(n); });
   const P = $("panel"); P.hidden = !k; if (!k) return;
   if (k === REP){
-    P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">итоговый узел</div><h3>${REP_NAME}</h3>
+    P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">итоговый узел</div><h3>${D.ui.repName}</h3>
       <div class="why">Сюда сходятся результаты всех проверок этого модуля: статус и комментарий по каждой. Дальше они входят в отчёт эксперту вместе с результатами других модулей.</div>`;
     return;
   }
@@ -421,12 +437,12 @@ function legend(){
   $("dockRow").innerHTML = `<div id="dockIn">` +
     col("Стадии", D.stages.map(s=>li(`<i class="sw" style="background:${color(s)}"></i>`, esc(s))).join("")) +
     (S.m === "t"
-      ? col("Требования", li(chip("","4.3.1.1"),"обязательное") + li(chip("rec","4.8.2"),"рекомендация") + li(chip("dop","4.6.5"),"допущение") + li(chip("out","6.2.2"),"по файлам не проверить"))
+      ? col("Требования", ["","rec","dop","out"].map((c,i) => li(chip(c, D.ui.chips[i]), D.ui.chipNames[i])).join(""))
       : col("Связи", Object.entries(EDGE).map(([k,v])=>li(line(k), `${v[0]}: ${v[1]}`)).join("") + li(line("back",1), "взаимная зависимость: блоки нужны друг другу"))) +
-    col("Показывать на карточках", box("ifc", `<i class="old">IFC-25</i>текущая проверка`) + box("none", `<i class="old none">нет</i>в текущих карточках нет`)) +
+    col("Показывать на карточках", box("ifc", `<i class="old">${D.ui.refExample}</i>${D.ui.refTitle}`) + box("none", `<i class="old none">${D.ui.noneExample}</i>${D.ui.noneTitle}`)) +
     col("Фон", `<label><input type="color" id="bgPick" value="${BG}" title="Цвет фона"></label>`) +
-    col(box("files","какие файлы нужны"), `<div class="fl">${Object.entries(FT).map(([k,v])=>li(`<i class="pill t-${k}">${k}</i>`, v)).join("")}</div>`) +
-    `<div class="txt"><h4>Перегруппировка требований к ЦИМ АГР по проверкам</h4>${ABOUT}</div></div>`;
+    col(box("files","какие файлы нужны"), `<div class="fl">${Object.entries(D.ui.files).map(([k,v])=>li(pill(k), v[0])).join("")}</div>`) +
+    `<div class="txt"><h4>${D.ui.title}</h4>${aboutText()}</div></div>`;
 }
 function bodyClass(){ const c = document.body.classList; c.toggle("t", S.m === "t"); c.toggle("g", S.m === "g"); Object.keys(S.show).forEach(k=>c.toggle("no-"+k, !S.show[k])); }
 function render(){
@@ -438,11 +454,14 @@ function render(){
   $("ticks").querySelectorAll("button").forEach((b,i)=>b.classList.toggle("on", i === S.L));
   legend(); dockSize();
   S.m === "t" ? drawTables(S.L) : drawGraph(S.L);
-  history.replaceState(null, "", `#${S.m === "g" ? "graph" : "tables"}-${S.L}`);
+  history.replaceState(null, "", `#${modId === "m11" ? "flk-" : ""}${S.m === "g" ? "graph" : "tables"}-${S.L}`);
 }
 const setLevel = L => { L = Math.max(0, Math.min(5, L)); if (L !== S.L){ S.L = L; render(); } };
 
-$("ticks").innerHTML = D.levels.map((l,i)=>`<button data-l="${i}" data-tip="${esc(nCheck(l.count) + ". " + l.about)}"><b>${l.count}</b>${l.name}</button>`).join("");
+function ticks(){
+  $("ticks").innerHTML = D.levels.map((l,i)=>`<button data-l="${i}" data-tip="${esc(nCheck(l.count) + ". " + l.about)}"><b>${l.count}</b>${l.name}</button>`).join("");
+  document.title = D.ui.title;
+}
 $("ticks").onclick = e => { const b = e.target.closest("button"); if (b) setLevel(+b.dataset.l); };
 $("lv").oninput = e => setLevel(+e.target.value);
 $("mode").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== S.m){ S.m = b.dataset.m; render(); } };
@@ -535,10 +554,17 @@ document.addEventListener("mousemove", e => {
   tip.style.left = Math.max(4, Math.min(e.clientX+14, innerWidth-tip.offsetWidth-8))+"px";
   tip.style.top = (e.clientY+18+tip.offsetHeight > innerHeight ? e.clientY-tip.offsetHeight-10 : e.clientY+18)+"px";
 });
-const h = location.hash.match(/^#(graph|tables)-([0-5])$/); if (h){ S.m = h[1] === "graph" ? "g" : "t"; S.L = +h[2]; }
-render();
-addEventListener("modulechange", () => dockSize());
+if (HASH){ S.m = HASH[2] === "graph" ? "g" : "t"; S.L = +HASH[3]; }
+ticks(); render();
+// панель слева сменила модуль: если для него есть проверки, показываем их на том же уровне и в том же виде
+addEventListener("modulechange", e => {
+  const id = e.detail;
+  if (!MODS[id]){ dockSize(); return; }
+  if (id === modId){ render(); return; }
+  modId = id; D = MODS[id]; S.sel = null; $("board").innerHTML = ""; $("panel").hidden = true;
+  ticks(); render(); $("tables").scrollTop = 0;
+});
 </script>
-<script src="side.js?v=ad854ff9"></script>
+<script src="side.js?v=d3660d38"></script>
 </body>
 </html>
