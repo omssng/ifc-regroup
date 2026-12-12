@@ -160,6 +160,10 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #mode,body[data-mod=other
 .node .nm{font-size:12.5px;line-height:1.25}
 .node .row{font-size:10.5px;line-height:1.3;border-top:1px solid var(--line);padding:3px 0;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .node .row b{color:var(--c)}
+.node.rep{--c:#5f6b82;background:#f3f4f7;border-style:dashed;border-left-style:solid}
+.e.torep{display:none;stroke:#5f6b82;stroke-width:1.2}
+.rfocus .e{opacity:.04}
+.rfocus .e.torep{display:inline;opacity:.45}
 .focus .node:not(.hi){opacity:.18}
 .focus .e{opacity:.04}
 .focus .e.hi{opacity:.95;stroke-width:2.2}
@@ -286,6 +290,8 @@ function drawTables(L){
 // на уровнях 0 и 1 связи остаются между проверками, а требования и правила показаны строками внутри карточки
 const NW = 214, GX = 200, SX = 12, GY = 12, TOP = 30;   // GX между слоями, SX между колонками одного слоя
 let G = null, T = {x:0,y:0,k:1}, own = false, size = null;
+// узел «на отчёт»: замыкает граф на любом уровне; связи к нему от всех блоков видны только при наведении и выборе
+const REP = "__rep", REP_NAME = "IFC на отчёт";
 function drawGraph(L){
   const GL = Math.max(2, L), g = D.graphs[GL], gs = groupsAt(GL), W = $("world");
   const rows = k => {
@@ -297,13 +303,15 @@ function drawGraph(L){
   };
   W.innerHTML = `<svg></svg>` + g.cols.flat().map(k=>{ const q = gs.get(k);
     return `<div class="node f" data-k="${esc(k)}" style="--c:${color(q.st)};--n:${filesOf(q.reqs).length}">${pills(q.reqs,"ft")}<div class="nm">${esc(D.groups[k].name)}</div>
-      ${rows(k) || `<div class="meta">${nReq(q.reqs.length)}</div>`}${olds(q.reqs)}</div>`; }).join("");
+      ${rows(k) || `<div class="meta">${nReq(q.reqs.length)}</div>`}${olds(q.reqs)}</div>`; }).join("")
+    + `<div class="node rep" data-k="${REP}"><div class="nm">${REP_NAME}</div><div class="meta">итог всех проверок для эксперта</div></div>`;
+  const cols = [...g.cols, [REP]];
   const el = new Map([...W.querySelectorAll(".node")].map(e=>[e.dataset.k, e])), h = new Map([...el].map(([k,e])=>[k,e.offsetHeight]));
   // высота слоя подбирается так, чтобы граф крупнее всего вписался в окно; длинный слой складывается в подколонки
   const box = $("graph").getBoundingClientRect();
   const lay = cap => {
     let x = 0, H = 0; const P = new Map(), heads = [];
-    g.cols.forEach((col,d)=>{
+    cols.forEach((col,d)=>{
       const subs = [[]]; let y = 0;
       col.forEach(k=>{ if (y && y + h.get(k) > cap){ subs.push([]); y = 0; } subs.at(-1).push(k); y += h.get(k)+GY; });
       heads.push([x,d]);
@@ -319,7 +327,7 @@ function drawGraph(L){
   }
   best.P.forEach(p=>{ const full = p.s.reduce((a,k)=>a+h.get(k)+GY, 0); p.off = TOP + (best.H - TOP - full)/2; });
   best.P.forEach((p,k)=>{ p.y += p.off; const e = el.get(k); e.style.left = p.x+"px"; e.style.top = p.y+"px"; });
-  best.heads.forEach(([x,d])=>W.insertAdjacentHTML("beforeend", `<div class="ch" style="left:${x}px">Слой ${d+1}</div>`));
+  best.heads.forEach(([x,d])=>W.insertAdjacentHTML("beforeend", `<div class="ch" style="left:${x}px">${d < g.cols.length ? "Слой " + (d+1) : "Отчёт"}</div>`));
   const svg = W.querySelector("svg"); svg.setAttribute("width", best.W); svg.setAttribute("height", best.H);
   const mk = [...Object.keys(EDGE),"back"].map(k=>`<marker id="m-${k}" viewBox="0 -4 8 8" refX="8" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,-4L8,0L0,4Z" fill="var(--k-${k})"/></marker>`).join("");
   svg.innerHTML = `<defs>${mk}</defs>` + g.edges.map((e,i)=>{
@@ -327,6 +335,9 @@ function drawGraph(L){
     const d = `M${x1},${y1}C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`, k = e.back ? "back" : e.k;
     const t = `${D.groups[e.a].name} → ${D.groups[e.b].name}\n${e.back?"Взаимная зависимость. ":""}${EDGE[e.k][0]}: ${e.via.slice(0,4).join("; ")}${e.via.length>4?` и ещё ${e.via.length-4}`:""}`;
     return `<path class="e ${e.back?"back":""}" data-i="${i}" d="${d}" stroke="var(--k-${k})" marker-end="url(#m-${k})"/><path class="hit" d="${d}" data-tip="${esc(t)}"/>`;
+  }).join("") + g.cols.flat().map(k=>{
+    const a = best.P.get(k), b = best.P.get(REP), x1 = a.x+NW, y1 = a.y+a.h/2, x2 = b.x, y2 = b.y+b.h/2, dx = Math.max(34,(x2-x1)*.5);
+    return `<path class="e torep" d="M${x1},${y1}C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}"/>`;
   }).join("");
   G = {g, gs, best}; fit(); select(null);
 }
@@ -346,8 +357,9 @@ function reach(k){
   return [hi, eh];
 }
 function focusOn(k){
-  const W = $("world"); W.classList.toggle("focus", !!k);
-  const [hi, eh] = k ? reach(k) : [new Set(), new Set()];
+  const W = $("world"); W.classList.toggle("focus", !!k && k !== REP); W.classList.toggle("rfocus", k === REP);
+  const [hi, eh] = k && k !== REP ? reach(k) : [new Set(), new Set()];
+  if (k) hi.add(REP);   // любой блок в итоге уходит на отчёт
   W.querySelectorAll(".node").forEach(n=>n.classList.toggle("hi", hi.has(n.dataset.k)));
   W.querySelectorAll(".e").forEach(e=>e.classList.toggle("hi", eh.has(+e.dataset.i)));
 }
@@ -355,6 +367,11 @@ function select(k){
   S.sel = k; focusOn(k);
   $("world").querySelectorAll(".node").forEach(n=>n.classList.toggle("sel", n.dataset.k === k));
   const P = $("panel"); P.hidden = !k; if (!k) return;
+  if (k === REP){
+    P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">итоговый узел</div><h3>${REP_NAME}</h3>
+      <div class="why">Сюда сходятся результаты всех проверок этого модуля: статус и комментарий по каждой. Дальше они входят в отчёт эксперту вместе с результатами других модулей.</div>`;
+    return;
+  }
   const q = G.gs.get(k), g = D.groups[k];
   const dep = (me, other) => { const l = G.g.edges.filter(e=>e[me]===k);
     return l.map(e=>`<div class="dep">${esc(D.groups[e[other]].name)}<small>${EDGE[e.k][0]}${e.back?", взаимная зависимость":""}: ${esc(e.via.join("; "))}</small></div>`).join("") || `<div class="dep">нет</div>`; };
