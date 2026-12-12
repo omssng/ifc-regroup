@@ -98,11 +98,11 @@ body.side-closed{--side:46px}
 .sn>rect{fill:color-mix(in srgb,var(--c) 7%,#fff);stroke:var(--c);stroke-width:1.2}
 .sn text{font-size:11.5px;font-weight:600;fill:var(--ink);text-anchor:middle;pointer-events:none}
 .sn text.sub{font-size:10.5px;font-weight:400;fill:var(--muted)}
+.sn .part{cursor:pointer;outline:none}
 .sn .part rect{fill:transparent;stroke:none}
-.sn .part:hover rect{fill:color-mix(in srgb,var(--c) 18%,transparent)}
-.sn.on .part rect{fill:transparent}
-.sn.on .part:hover rect{fill:rgba(255,255,255,.22)}
-.sn.on text.sub{fill:#fff}
+.sn .part:hover rect,.sn .part:focus-visible rect{fill:color-mix(in srgb,var(--c) 22%,transparent)}
+.sn .part.on rect{fill:var(--c)}
+.sn .part.on text.sub{fill:#fff;font-weight:600}
 .sn line{stroke:var(--c);stroke-dasharray:3 3;opacity:.7}
 .sn.go{cursor:pointer;outline:none}
 .sn.go:hover>rect,.sn.go:focus-visible>rect{fill:color-mix(in srgb,var(--c) 18%,#fff)}
@@ -467,6 +467,6 @@ const h = location.hash.match(/^#(graph|tables)-([0-5])$/); if (h){ S.m = h[1] =
 render();
 addEventListener("modulechange", () => dockSize());
 </script>
-<script src="side.js?v=cdf7f5ed"></script>
+<script src="side.js?v=8b06cd84"></script>
 </body>
 </html>

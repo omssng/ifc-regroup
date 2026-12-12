@@ -20,7 +20,7 @@
     ["m22p",164,"PDF","Вариант по PDF: схема берётся из листов буклета АГР и тома СТО."],
   ];
   const PW = 52;
-  const MOD = new Set(["m11","m241","m12","m242","m21","m23","m22"]);
+  const MOD = new Set(["m11","m241","m12","m242","m21","m23"]);   // у транспорта кликаются только варианты GeoJSON и PDF
   // [откуда, куда, точки; в каждой линия идёт вертикально (или горизонтально, если третьим 1), пунктир]
   const E = [
     ["app","m11",[[164,40],[164,72]]],
@@ -56,7 +56,7 @@
     return `<path class="se${b === "rep" ? " res" : ""}" data-a="${a}" data-b="${b}" d="${path(p)}" stroke="${c}"${dash?` stroke-dasharray="${dash}"`:""} marker-end="url(#s-${a})"/>`;
   }).join("");
   const nodes = N.map(([id,x,y,w,h,t,c,what]) => {
-    const tr = id !== "m22" ? "" : PARTS.map(([pid,px,label,tip]) => `<g class="part" data-part="${pid}" data-tip="${tip}">
+    const tr = id !== "m22" ? "" : PARTS.map(([pid,px,label,tip]) => `<g class="part" data-part="${pid}" data-tip="${tip}" tabindex="0" role="button" aria-label="Транспорт (СТО): ${label}">
         <rect x="${px}" width="${PW}" height="${h}" rx="8"/><text class="sub" x="${px+PW/2}" y="26">${label}</text></g>`).join("")
       + `<line x1="${PW}" y1="8" x2="${PW}" y2="36"/><line x1="${w-PW}" y1="8" x2="${w-PW}" y2="36"/>`;
     const ty = h/2 + 4 - (t.length-1)*6.5;
@@ -70,10 +70,12 @@
   function choose(id){
     current = id;
     svg.querySelectorAll(".sn").forEach(g => g.classList.toggle("on", g.dataset.id === id));
+    svg.querySelectorAll(".part").forEach(g => g.classList.toggle("on", g.dataset.part === id));
+    const part = PARTS.find(q => q[0] === id);
     const off = id !== "m241";
     body.dataset.mod = off ? "other" : "ifc";
     stub.hidden = !off;
-    if (off) stub.querySelector("h2").textContent = N.find(n => n[0] === id)[5].join(" ").replace("- ","");
+    if (off) stub.querySelector("h2").textContent = part ? `Транспорт (СТО): ${part[2]}` : N.find(n => n[0] === id)[5].join(" ");
     dispatchEvent(new Event("modulechange"));
   }
   // середина транспорта подсвечивает все его связи, боковая часть только свои и общие
@@ -88,7 +90,7 @@
     hover(part ? [part.dataset.part, "m22"] : id === "m22" ? ["m22","m22g","m22p"] : [id]);
   });
   svg.addEventListener("mouseleave", () => hover(null));
-  const pick = e => { const g = e.target.closest(".sn.go"); if (g) choose(g.dataset.id); };
+  const pick = e => { const part = e.target.closest("[data-part]"), g = e.target.closest(".sn.go"); if (part) choose(part.dataset.part); else if (g) choose(g.dataset.id); };
   svg.addEventListener("click", pick);
   svg.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); e.stopPropagation(); pick(e); } });
 
