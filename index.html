@@ -16,17 +16,20 @@
 html,body{height:100%}
 body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--canvas);color:var(--ink);display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
-header{display:flex;justify-content:center;align-items:flex-start;height:70px;background:var(--panel);border-bottom:1px solid var(--line);padding:16px 16px 0;flex:none;z-index:5;overflow:hidden}
+header{display:flex;justify-content:center;align-items:flex-start;height:70px;background:var(--panel);border-bottom:1px solid var(--line);padding:16px 16px 0;flex:none;z-index:5;overflow-x:clip}
 #hbar{display:flex;align-items:center;gap:28px;width:max-content}
 .seg{display:flex;border:1px solid #cfd3dc;border-radius:8px;overflow:hidden;background:#fff;flex:none}
 .seg button{border:0;background:none;padding:4px 13px;cursor:pointer;color:var(--muted);font-size:13px}
 .seg button[aria-pressed=true]{background:#eef0f4;color:var(--ink)}
 .slider{min-width:0;width:390px;flex:none}
-.slider input{display:block;width:calc(100% * 5 / 6 + 9px);height:13px;margin:4px auto 0;padding:0;background:none;cursor:pointer;-webkit-appearance:none;appearance:none}
-.slider input::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:#e4e7ec}
-.slider input::-moz-range-track{height:2px;border-radius:1px;background:#e4e7ec}
-.slider input::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:11px;margin-top:-4.5px;border:0;border-radius:2px;background:var(--mc)}
-.slider input::-moz-range-thumb{width:9px;height:11px;border:0;border-radius:2px;background:var(--mc)}
+/* ползунок на границе шапки и холста: линия проявляется при наведении, стрелка-«карандаш» видна всегда */
+#lv{position:absolute;bottom:-12.5px;height:24px;margin:0;padding:0;background:none;cursor:pointer;-webkit-appearance:none;appearance:none;--track:transparent}
+header:hover #lv,header:has(:focus-visible) #lv{--track:color-mix(in srgb,var(--mc) 55%,#fff)}
+#lv::-webkit-slider-runnable-track{height:2px;background:var(--track);transition:background .18s}
+#lv::-moz-range-track{height:2px;background:var(--track)}
+#lv::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:20px;margin-top:-9px;border:0;border-radius:3px;background:var(--mc);clip-path:polygon(0 0,100% 0,100% 58%,50% 100%,0 58%)}
+#lv::-moz-range-thumb{width:12px;height:20px;border:0;border-radius:3px;background:var(--mc);clip-path:polygon(0 0,100% 0,100% 58%,50% 100%,0 58%)}
+@media (hover:none){#lv{--track:color-mix(in srgb,var(--mc) 55%,#fff)}}
 .ticks{display:grid;grid-template-columns:repeat(6,1fr)}
 .ticks button{border:0;background:none;padding:0;font-size:11px;line-height:1.25;color:var(--muted);cursor:pointer}
 .ticks b{display:block;font-size:14px;line-height:20px;color:var(--ink)}
@@ -35,10 +38,10 @@ header{display:flex;justify-content:center;align-items:flex-start;height:70px;ba
 /* верхняя панель в покое показывает только выбранный уровень, остальное проявляется при наведении; ползунок по центру */
 header{position:relative}
 #mode{position:absolute;right:28px;top:50%;transform:translateY(-50%)}
-.slider input,.ticks button:not(.on),#mode{opacity:0;transition:opacity .18s}
-header:hover .slider input,header:hover .ticks button,header:hover #mode,
-header:has(:focus-visible) .slider input,header:has(:focus-visible) .ticks button,header:has(:focus-visible) #mode{opacity:1}
-@media (hover:none){.slider input,.ticks button:not(.on),#mode{opacity:1}}
+.ticks button:not(.on),#mode{opacity:0;transition:opacity .18s}
+header:hover .ticks button,header:hover #mode,
+header:has(:focus-visible) .ticks button,header:has(:focus-visible) #mode{opacity:1}
+@media (hover:none){.ticks button:not(.on),#mode{opacity:1}}
 
 /* подвал с условными обозначениями: спрятан, поднимается язычком */
 #dock{position:fixed;left:0;right:0;bottom:0;z-index:8}
@@ -122,7 +125,7 @@ body.side-closed{--side:46px}
 .sn.on line{stroke:#fff}
 #stub{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
 #stub h2{margin:0 0 6px;font-size:18px;color:var(--mc)}
-body[data-mod=other]>header #hbar,body[data-mod=other] #mode,body[data-mod=other] #tables,body[data-mod=other] #graph,body[data-mod=other] #dock{display:none}
+body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] #mode,body[data-mod=other] #tables,body[data-mod=other] #graph,body[data-mod=other] #dock{display:none}
 @media (max-width:900px){
   body{padding-left:46px}
   body:not(.side-closed) #side{width:min(344px,100vw);box-shadow:4px 0 20px rgba(16,24,40,.18)}
@@ -196,9 +199,9 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #mode,body[data-mod=other
   <div id="hbar">
         <div class="slider">
       <div class="ticks" id="ticks"></div>
-      <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
     </div>
   </div>
+  <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
   <div class="seg" id="mode"><button data-m="t">Карточки</button><button data-m="g">Граф</button></div>
 </header>
 <div id="tables"><div id="board"></div></div>
@@ -448,7 +451,14 @@ function fitHeader(){
   const side = $("mode").offsetWidth + 36;   // место под переключатель, поровну с обеих сторон, чтобы ползунок был по центру
   hb.style.zoom = Math.max(DOCK_MIN, Math.min(1, (box.clientWidth-2*side) / hb.getBoundingClientRect().width));
 }
-function dockSize(){ fitHeader(); fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
+// концы ползунка совмещаются с серединами крайних подписей уровней
+function fitSlider(){
+  const b = $("ticks").querySelectorAll("button"), h = document.querySelector("header").getBoundingClientRect();
+  const c = e => { const r = e.getBoundingClientRect(); return r.left + r.width/2 - h.left; };
+  const lv = $("lv"), from = c(b[0]), to = c(b[b.length-1]);
+  lv.style.left = (from - 6) + "px"; lv.style.width = (to - from + 12) + "px";
+}
+function dockSize(){ fitHeader(); fitSlider(); fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
 $("board").onclick = e => { const c = e.target.closest(".card.x"); if (c) c.classList.toggle("open"); };
 
 const gr = $("graph"); let drag = null;
