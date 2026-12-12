@@ -170,7 +170,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 .focus .node:not(.hi){opacity:.18}
 .focus .e{opacity:.04}
 .focus .e.hi{opacity:.95;stroke-width:2.2}
-.node.sel{outline:3px solid var(--accent);outline-offset:1px}
+.cloud{fill:color-mix(in srgb,var(--c) 14%,transparent);stroke:var(--c);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 #panel .x{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-width:34px;height:34px;padding:0 10px;cursor:pointer}
 #panel{position:absolute;right:0;top:0;bottom:var(--dock,0px);width:340px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;cursor:auto;user-select:text;touch-action:auto}
 #panel .x{float:right}
@@ -366,9 +366,26 @@ function focusOn(k){
   W.querySelectorAll(".node").forEach(n=>n.classList.toggle("hi", hi.has(n.dataset.k)));
   W.querySelectorAll(".e").forEach(e=>e.classList.toggle("hi", eh.has(+e.dataset.i)));
 }
+// облачко вокруг выбранной карточки, как облако изменений в AutoCAD: дуги разного размера в цвете карточки
+function cloud(n){
+  const u = Math.max(1, Math.min(2.2, .8 / T.k)), pad = 5*u;   // на мелком масштабе дуги крупнее, чтобы читались
+  const x = n.offsetLeft - pad, y = n.offsetTop - pad;
+  const w = n.offsetWidth + 2*pad, h = n.offsetHeight + 2*pad, size = [15, 26, 11, 21, 31, 13, 18];
+  let i = [...n.dataset.k].reduce((a,c)=>a+c.charCodeAt(0), 0), d = `M${x},${y}`;
+  for (const [ax,ay,bx,by] of [[x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]]){
+    const len = Math.hypot(bx-ax, by-ay), parts = [];
+    for (let s = 0; s < len; ) { const p = size[i++ % size.length]*u; parts.push(p); s += p; }
+    const k = len / parts.reduce((a,p)=>a+p, 0); let s = 0;
+    parts.forEach(p=>{ const c = p*k; s += c; const r = c*.62; d += ` A${r},${r} 0 0 1 ${ax+(bx-ax)*s/len},${ay+(by-ay)*s/len}`; });
+  }
+  const e = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  e.setAttribute("class", "cloud"); e.setAttribute("d", d + "Z"); e.style.setProperty("--c", getComputedStyle(n).getPropertyValue("--c"));
+  $("world").querySelector("svg").append(e);
+}
 function select(k){
   S.sel = k; focusOn(k);
-  $("world").querySelectorAll(".node").forEach(n=>n.classList.toggle("sel", n.dataset.k === k));
+  $("world").querySelectorAll(".cloud").forEach(e=>e.remove());
+  $("world").querySelectorAll(".node").forEach(n=>{ n.classList.toggle("sel", n.dataset.k === k); if (n.dataset.k === k) cloud(n); });
   const P = $("panel"); P.hidden = !k; if (!k) return;
   if (k === REP){
     P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">итоговый узел</div><h3>${REP_NAME}</h3>
