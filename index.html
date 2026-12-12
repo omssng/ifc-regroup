@@ -47,10 +47,10 @@ header{display:flex;justify-content:center;align-items:center;min-height:70px;ba
 #dockRow label{display:flex;align-items:center;gap:7px;min-height:20px;cursor:pointer;white-space:nowrap}
 #dockRow h4 label{min-height:0}
 #dockRow input{margin:0;accent-color:var(--accent);cursor:pointer}
-#dockRow input[type=color]{-webkit-appearance:none;appearance:none;width:13px;height:13px;padding:0;margin:0;border:1px solid var(--line);border-radius:4px;background:none;cursor:pointer;flex:none}
+#dockRow input[type=color]{-webkit-appearance:none;appearance:none;width:13px;height:13px;padding:0;margin:0;border:1px solid var(--line);border-radius:3px;background:none;cursor:pointer;flex:none}
 #dockRow input[type=color]::-webkit-color-swatch-wrapper{padding:0}
-#dockRow input[type=color]::-webkit-color-swatch{border:0;border-radius:3px}
-#dockRow input[type=color]::-moz-color-swatch{border:0;border-radius:3px}
+#dockRow input[type=color]::-webkit-color-swatch{border:0;border-radius:2px}
+#dockRow input[type=color]::-moz-color-swatch{border:0;border-radius:2px}
 #dockRow .fl{display:grid;grid-template-columns:auto auto;grid-template-rows:repeat(4,auto);grid-auto-flow:column;column-gap:18px}
 #dockRow .sw{width:11px;height:11px;border-radius:3px;flex:none}
 #dockRow .ln{width:22px;height:0;border-top:2px solid;flex:none}
@@ -315,7 +315,8 @@ function legend(){
     (S.m === "t"
       ? col("Требования", li(chip("","4.3.1.1"),"обязательное") + li(chip("rec","4.8.2"),"рекомендация") + li(chip("dop","4.6.5"),"допущение") + li(chip("out","6.2.2"),"по файлам не проверить"))
       : col("Связи", Object.entries(EDGE).map(([k,v])=>li(line(k), `${v[0]}: ${v[1]}`)).join("") + li(line("back",1), "взаимная зависимость: блоки нужны друг другу"))) +
-    col("Показывать на карточках", box("ifc", `<i class="old">IFC-25</i>текущая проверка`) + box("none", `<i class="old none">нет</i>в текущих карточках нет`) + `<label><input type="color" id="bgPick" value="${BG}" title="Цвет фона">фон</label>`) +
+    col("Показывать на карточках", box("ifc", `<i class="old">IFC-25</i>текущая проверка`) + box("none", `<i class="old none">нет</i>в текущих карточках нет`)) +
+    col("Фон", `<label><input type="color" id="bgPick" value="${BG}" title="Цвет фона"></label>`) +
     col(box("files","какие файлы нужны"), `<div class="fl">${Object.entries(FT).map(([k,v])=>li(`<i class="pill t-${k}">${k}</i>`, v)).join("")}</div>`) +
     `<div class="txt"><h4>Перегруппировка требований к ЦИМ АГР по проверкам</h4>${ABOUT}</div></div>`;
 }
