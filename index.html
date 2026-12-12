@@ -7,13 +7,13 @@
 <title>Перегруппировка требований к ЦИМ АГР по проверкам</title>
 <style>
 :root{
-  --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#5f677a; --line:#dde1e8; --accent:#0d5bd7;
+  --canvas:#fbfbfc; --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#5f677a; --line:#dde1e8; --accent:#0d5bd7;
   --s0:#3b6fb6; --s1:#24806f; --s2:#a8641b; --s3:#8a5bb5; --s4:#c2475c;
   --k-gate:#b23b3b; --k-logic:#d9821a; --k-scope:#3d7fd6; --k-data:#7d8798; --k-rule:#8b5fd1; --k-back:#e0218a;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--canvas);color:var(--ink);display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
 header{display:grid;grid-template-columns:1fr 390px 1fr;align-items:center;gap:28px;min-height:70px;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;flex:none;z-index:5}
 .seg{display:flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--bg);justify-self:start}
@@ -173,6 +173,7 @@ const ABOUT = `<p>Источник: ${D.source}. Требования разоб
 const FT = {TRM:"контейнер TRM", XML:"ведомость и ТЭП", BCF:"аннотации", DWG:"2D-документация", "АР":"ЦИМ АР", "ПС":"ЦИМ ПС", "БФ":"ЦИМ БФ"};
 const filesOf = rs => Object.keys(FT).filter(f => rs.some(r => r.files.includes(f)));
 const pills = (rs, cls) => { const f = filesOf(rs); return `<div class="${cls}" data-tip="${esc("Нужны файлы: " + f.map(x=>FT[x]).join(", "))}">${f.map(x=>`<i class="pill t-${x}">${x}</i>`).join("")}</div>`; };
+let BG = "#fbfbfc";   // цвет фона, меняется в подвале до перезагрузки страницы
 const S = {L:2, m:"t", sel:null, show:{files:true, ifc:true, none:true}};
 try { Object.assign(S.show, JSON.parse(localStorage.getItem("regroup-show") || "{}")); } catch (e) {}
 
@@ -314,7 +315,7 @@ function legend(){
     (S.m === "t"
       ? col("Требования", li(chip("","4.3.1.1"),"обязательное") + li(chip("rec","4.8.2"),"рекомендация") + li(chip("dop","4.6.5"),"допущение") + li(chip("out","6.2.2"),"по файлам не проверить"))
       : col("Связи", Object.entries(EDGE).map(([k,v])=>li(line(k), `${v[0]}: ${v[1]}`)).join("") + li(line("back",1), "взаимная зависимость: блоки нужны друг другу"))) +
-    col("Показывать на карточках", box("ifc", `<i class="old">IFC-25</i>текущая проверка`) + box("none", `<i class="old none">нет</i>в текущих карточках нет`)) +
+    col("Показывать на карточках", box("ifc", `<i class="old">IFC-25</i>текущая проверка`) + box("none", `<i class="old none">нет</i>в текущих карточках нет`) + `<label>фон <input type="color" id="bgPick" value="${BG}"></label>`) +
     col(box("files","какие файлы нужны"), `<div class="fl">${Object.entries(FT).map(([k,v])=>li(`<i class="pill t-${k}">${k}</i>`, v)).join("")}</div>`) +
     `<div class="txt"><h4>Перегруппировка требований к ЦИМ АГР по проверкам</h4>${ABOUT}</div></div>`;
 }
@@ -346,6 +347,9 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft") setLevel(S.L-1);
 });
 $("dockBtn").onclick = () => { const row = $("dockRow"); row.hidden = !row.hidden; $("dockBtn").setAttribute("aria-expanded", !row.hidden); dockSize(); };
+$("dockRow").addEventListener("input", e => {
+  if (e.target.id === "bgPick") { BG = e.target.value; document.documentElement.style.setProperty("--canvas", BG); }
+});
 $("dockRow").onchange = e => {
   const k = e.target.dataset.show; if (!k) return;
   S.show[k] = e.target.checked; bodyClass();
