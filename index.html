@@ -15,18 +15,19 @@
 html,body{height:100%}
 body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--canvas);color:var(--ink);display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
-header{display:grid;grid-template-columns:1fr 390px 1fr;align-items:center;gap:28px;min-height:70px;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;flex:none;z-index:5}
-.seg{display:flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--bg);justify-self:start}
+header{display:flex;justify-content:center;align-items:center;min-height:70px;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;flex:none;z-index:5;overflow:hidden}
+#hbar{display:flex;align-items:center;gap:28px;width:max-content}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--bg);flex:none}
 .seg button{border:0;background:none;padding:6px 16px;border-radius:7px;cursor:pointer;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
-.slider{min-width:0}
+.slider{min-width:0;width:390px;flex:none}
 .slider input{display:block;width:calc(100% * 5 / 6 + 16px);margin:0 auto;accent-color:var(--accent)}
 .ticks{display:grid;grid-template-columns:repeat(6,1fr);margin-top:1px}
 .ticks button{border:0;background:none;padding:0;font-size:11px;line-height:1.25;color:var(--muted);cursor:pointer}
 .ticks b{display:block;font-size:14px;color:var(--ink)}
 .ticks .on{color:var(--ink);font-weight:600}
 .ticks .on b{color:var(--accent)}
-.about{font-size:12.5px;line-height:1.35;color:var(--muted);max-width:340px;justify-self:end;text-align:right}
+.about{font-size:12.5px;line-height:1.35;color:var(--muted);width:300px;flex:none;text-align:right}
 .about b{display:block;color:var(--ink)}
 
 /* подвал с условными обозначениями: спрятан, поднимается язычком */
@@ -120,9 +121,6 @@ body:not(.no-files) .card.f,body:not(.no-files) .node.f{min-height:calc(var(--n)
 @media (max-width:900px){
   body.t{display:block}
   body.t #tables{overflow:visible}
-  header{grid-template-columns:minmax(0,390px);justify-content:center;gap:10px}
-  .about{justify-self:center;text-align:center}
-  .seg{justify-self:center}
   .lanes{grid-template-columns:1fr}
   body.g .about{display:none}
 }
@@ -130,12 +128,14 @@ body:not(.no-files) .card.f,body:not(.no-files) .node.f{min-height:calc(var(--n)
 </head>
 <body class="t">
 <header>
-  <div class="about" id="about"></div>
-  <div class="slider">
-    <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
-    <div class="ticks" id="ticks"></div>
+  <div id="hbar">
+    <div class="about" id="about"></div>
+    <div class="slider">
+      <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
+      <div class="ticks" id="ticks"></div>
+    </div>
+    <div class="seg" id="mode"><button data-m="t">Таблички</button><button data-m="g">Граф</button></div>
   </div>
-  <div class="seg" id="mode"><button data-m="t">Таблички</button><button data-m="g">Граф</button></div>
 </header>
 <div id="tables"><div id="board"></div></div>
 <div id="graph" hidden>
@@ -364,7 +364,13 @@ function fitDock(){
   row.style.zoom = 1;
   row.style.zoom = Math.max(DOCK_MIN, Math.min(1, (box.clientWidth-32) / row.getBoundingClientRect().width));
 }
-function dockSize(){ fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
+// верхняя панель: как подвал, до 60% сжимается, дальше края обрезаются поровну
+function fitHeader(){
+  const hb = $("hbar"), box = document.querySelector("header");
+  hb.style.zoom = 1;
+  hb.style.zoom = Math.max(DOCK_MIN, Math.min(1, (box.clientWidth-32) / hb.getBoundingClientRect().width));
+}
+function dockSize(){ fitHeader(); fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
 $("board").onclick = e => { const c = e.target.closest(".card.x"); if (c) c.classList.toggle("open"); };
 
 const gr = $("graph"); let drag = null;
