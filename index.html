@@ -8,7 +8,7 @@
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#5f677a; --line:#dde1e8; --accent:#0d5bd7;
-  --b:#2b3242; --s0:#3b6fb6; --s1:#24806f; --s2:#a8641b; --s3:#8a5bb5; --s4:#c2475c;
+  --s0:#3b6fb6; --s1:#24806f; --s2:#a8641b; --s3:#8a5bb5; --s4:#c2475c;
   --k-gate:#b23b3b; --k-logic:#d9821a; --k-scope:#3d7fd6; --k-data:#7d8798; --k-rule:#8b5fd1; --k-back:#e0218a;
 }
 *{box-sizing:border-box}
@@ -48,12 +48,6 @@ h1{font-size:17px;margin:0 0 2px}
 
 /* таблички */
 #tables{flex:1;overflow:auto;padding:14px 20px 30px}
-.gates{display:flex;gap:12px;margin-bottom:14px;align-items:stretch}
-.gate{flex:1;min-width:0;border:2px solid var(--b);border-radius:10px;background:var(--panel);padding:8px 10px}
-.gate h2{color:var(--b);padding:0;margin:0;font-size:14px}
-.gate .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:6px}
-.gate .card{margin:0}
-.then{align-self:center;color:var(--muted);font-size:20px}
 .lanes{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;align-items:start}
 .lane{min-width:0}
 .lane h2{font-size:13px;margin:0 0 3px;padding:6px 10px;border-radius:8px;color:#fff;background:var(--c)}
@@ -82,7 +76,6 @@ footer p{margin:0 0 6px}
 .hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke}
 .ch{position:absolute;top:0;font-size:12px;color:var(--muted);white-space:nowrap}
 .node{position:absolute;width:214px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;padding:6px 8px;cursor:pointer;box-shadow:0 1px 3px rgba(20,25,40,.1)}
-.node.gatenode{border:2px solid var(--b);border-left-width:7px}
 .node .nm{font-size:12.5px;line-height:1.25}
 .node .row{font-size:10.5px;line-height:1.3;border-top:1px solid var(--line);padding:3px 0;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .node .row b{color:var(--c)}
@@ -103,8 +96,7 @@ footer p{margin:0 0 6px}
 @media (max-width:900px){
   body.t{display:block}
   body.t #tables{overflow:visible}
-  .top,.gates{flex-direction:column}
-  .then{transform:rotate(90deg)}
+  .top{flex-direction:column}
   .lanes{grid-template-columns:1fr}
   body.g .sub,body.g .about{display:none}
 }
@@ -132,7 +124,7 @@ footer p{margin:0 0 6px}
   <aside id="panel" hidden></aside>
 </div>
 <div id="tip" hidden></div>
-<script src="data.js?v=44b65c68"></script>
+<script src="data.js?v=e7443e2d"></script>
 <script>
 const D = window.REGROUP;
 const $ = id => document.getElementById(id);
@@ -140,12 +132,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const plural = (n, a, b, c) => { const d=n%10, h=n%100; return d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c; };
 const nCheck = n => n + " " + plural(n,"проверка","проверки","проверок");
 const nReq = n => n + " " + plural(n,"требование","требования","требований");
-const KIND = {B:"входной барьер",S:"стадия",M:"модуль",G:"группа",C:"проверка",R:"правило"};
+const KIND = {S:"стадия",M:"модуль",G:"группа",C:"проверка",R:"правило"};
 const EDGE = {
   gate:["допуск","без неё следующая не запускается"], logic:["предпосылка","при её провале результат следующей недостоверен"],
   scope:["выбор файлов","какой файл к какому разделу относится"], data:["данные","передаёт выборку или значения"], rule:["общее правило","как читать данные"],
 };
-const color = st => D.barriers.includes(st) ? "var(--b)" : `var(--s${D.stages.indexOf(st)})`;
+const color = st => `var(--s${D.stages.indexOf(st)})`;
 const lab = r => (/^\d/.test(r.id) ? "п. " : /^[АБ]\./.test(r.id) ? "табл. " : "") + r.id;
 const FLAG = {рек:["rec","рекомендация"],доп:["dop","допущение"],вне:["out","по файлам не проверить"]};
 const flagOf = r => FLAG[["вне","рек","доп"].find(f=>r.flags.includes(f))] || ["",""];
@@ -156,7 +148,7 @@ function groupsAt(L){
   const m = new Map();
   for (const r of D.reqs){
     const k = r.lv[L];
-    if (!m.has(k)) m.set(k, {key:k, reqs:[], st:r.lv[5]});
+    if (!m.has(k)) m.set(k, {key:k, reqs:[], st:r.st});
     m.get(k).reqs.push(r);
   }
   return m;
@@ -177,8 +169,8 @@ function pathOf(r, L, skip){
 /* ---------- таблички ---------- */
 function card(g, L){
   const c = color(g.st), r = g.reqs[0];
-  if (L === 0) return `<div class="card" style="--c:${c}"><div class="path">${esc(lab(r))}${D.barriers.includes(g.st)?"":" · "+esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500">${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
-  const G = D.groups[g.key], p = D.barriers.includes(g.st) ? "" : pathOf(r, L, G.name);
+  if (L === 0) return `<div class="card" style="--c:${c}"><div class="path">${esc(lab(r))} · ${esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500">${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
+  const G = D.groups[g.key], p = pathOf(r, L, G.name);
   return `<div class="card x" role="button" tabindex="0" style="--c:${c}">
     ${p?`<div class="path" title="${esc(p)}">${esc(p)}</div>`:""}<div class="nm">${esc(G.name)}</div>
     ${G.why?`<div class="why">${esc(G.why)}</div>`:""}<div class="meta">${KIND[G.kind]} · ${nReq(g.reqs.length)}</div>
@@ -187,8 +179,7 @@ function card(g, L){
 function drawTables(L){
   const before = new Map([...document.querySelectorAll("#board .chip")].map(e=>[e.dataset.id, e.getBoundingClientRect()]));
   const gs = [...groupsAt(L).values()], of = s => gs.filter(g=>g.st===s);
-  $("board").innerHTML = `<div class="gates">${D.barriers.map((b,i)=>`<section class="gate" style="flex-grow:${i+1}"><h2>Барьер ${i+1}. ${esc(b)}</h2><div class="cards">${of(b).map(g=>card(g,L)).join("")}</div></section>`).join('<div class="then">→</div>')}</div>
-  <div class="lanes">${D.stages.map(s=>{ const l = of(s); return `<section class="lane"><h2 style="--c:${color(s)}">${esc(D.groups[s].name)}</h2>
+  $("board").innerHTML = `<div class="lanes">${D.stages.map(s=>{ const l = of(s); return `<section class="lane"><h2 style="--c:${color(s)}">${esc(D.groups[s].name)}</h2>
     <div class="lw">${nCheck(l.length)} · ${nReq(l.reduce((a,g)=>a+g.reqs.length,0))}</div>${l.map(g=>card(g,L)).join("")}</section>`; }).join("")}</div>`;
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   document.querySelectorAll("#board .chip").forEach(e=>{
@@ -212,7 +203,7 @@ function drawGraph(L){
     return ru.length < 2 ? "" : ru.map(x=>`<div class="row"><b>•</b> ${esc(D.groups[x].name)}</div>`).join("");
   };
   W.innerHTML = `<svg></svg>` + g.cols.flat().map(k=>{ const q = gs.get(k);
-    return `<div class="node ${D.barriers.includes(k)?"gatenode":""}" data-k="${esc(k)}" style="--c:${color(q.st)}"><div class="nm">${esc(D.groups[k].name)}</div>
+    return `<div class="node" data-k="${esc(k)}" style="--c:${color(q.st)}"><div class="nm">${esc(D.groups[k].name)}</div>
       ${rows(k) || `<div class="meta">${nReq(q.reqs.length)}</div>`}${olds(q.reqs)}</div>`; }).join("");
   const el = new Map([...W.querySelectorAll(".node")].map(e=>[e.dataset.k, e])), h = new Map([...el].map(([k,e])=>[k,e.offsetHeight]));
   // высота слоя подбирается так, чтобы граф крупнее всего вписался в окно; длинный слой складывается в подколонки
@@ -281,8 +272,7 @@ function select(k){
 
 /* ---------- общее ---------- */
 function legend(){
-  const st = [...D.barriers, ...D.stages];
-  const a = (D.barriers.length ? `<span><i class="sw" style="background:var(--b)"></i>Входные барьеры</span>` : "") + D.stages.map(s=>`<span><i class="sw" style="background:${color(s)}"></i>${esc(s)}</span>`).join("");
+  const a = D.stages.map(s=>`<span><i class="sw" style="background:${color(s)}"></i>${esc(s)}</span>`).join("");
   const t = `<span><i class="chip" style="--c:#4a5263">4.3.1.1</i>обязательное</span><span><i class="chip rec" style="--c:#4a5263">4.8.2</i>рекомендация</span><span><i class="chip dop" style="--c:#4a5263">4.6.5</i>допущение</span><span><i class="chip out">6.2.2</i>по файлам не проверить</span>`;
   const g = Object.entries(EDGE).map(([k,v])=>`<span data-tip="${esc(v[1])}"><i class="ln" style="border-color:var(--k-${k})"></i>${v[0]}</span>`).join("") + `<span data-tip="Крупные блоки нужны друг другу: такую склейку не выполнить одним проходом"><i class="ln" style="border-color:var(--k-back);border-top-style:dashed"></i>взаимная зависимость</span>`;
   $("legend").innerHTML = a + (S.m === "t" ? t : g) + `<span><i class="old">IFC-25</i>текущая проверка</span><span><i class="old none">нет</i>в текущих карточках нет</span>`;
@@ -336,7 +326,7 @@ document.addEventListener("mousemove", e => {
   tip.style.top = (e.clientY+18+tip.offsetHeight > innerHeight ? e.clientY-tip.offsetHeight-10 : e.clientY+18)+"px";
 });
 const nNew = D.reqs.filter(r=>r.new).length;
-$("foot").innerHTML = `<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку. Два входных барьера стоят отдельно на любом уровне: если контейнер или файл IFC не открылся, остальное проверять нечего.</p>
+$("foot").innerHTML = `<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку. «Контейнер TRM» и «Открытие IFC-файла» ни с чем не склеиваются и остаются отдельными проверками на любом уровне.</p>
 <p>Плашка IFC-NN стоит один раз, в той карточке, куда текущая проверка попадает по сути. ${nNew} из ${D.reqs.length} требований в текущих карточках не упомянуты, они отмечены красным пунктиром.</p>
 <p>Щелчок по карточке раскрывает тексты требований. Стрелки ← → переключают уровень.</p>`;
 const h = location.hash.match(/^#(graph|tables)-([0-5])$/); if (h){ S.m = h[1] === "graph" ? "g" : "t"; S.L = +h[2]; }
