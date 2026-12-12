@@ -43,6 +43,26 @@
       return [id,"rep",[[x, n[2]+n[4]],[134+i*10, 530]],"2 4"];
     }),
   ];
+  // короткие подписи к связям: что передаётся
+  const NOTE = {
+    "app>m11":"анкета и комплект файлов",
+    "m11>m241":"ЦИМ в формате IFC, контейнер TRM",
+    "m11>m12":"буклет АГР в PDF",
+    "m11>m242":"НПМ и ВПМ в FBX",
+    "m11>m21":"анкета и ведомость ТЭП (XML)",
+    "m11>m22g":"GeoJSON со слоями СТО",
+    "m11>m22":"ведомость ТЭП и анкета",
+    "m241>m21":"квартиры, озеленение, объём из модели",
+    "m241>m22":"пожарные проезды и машиноместа из модели",
+    "m21>m22":"проверенные граница участка и ТЭП",
+    "ext>m21":"участок, решения ГЗК, ГПЗУ, ППТ",
+    "ext>m22":"исходные данные для СТО",
+    "m12>m22p":"листы СТО и схемы участка",
+    "m12>m23":"визуализации буклета",
+    "m242>m23":"проверенные 3D-модели",
+  };
+  const name = id => { const part = PARTS.find(q => q[0] === id); return part ? `Транспорт: ${part[2]}` : N.find(n => n[0] === id)[5].join(" "); };
+  const note = (a,b) => `${name(a)} → ${name(b)}\n${b === "rep" ? "статусы и комментарии проверок" : NOTE[a+">"+b]}`;
   const path = p => p.slice(1).reduce((d,[bx,by,bh],i) => {
     const [ax,ay,ah] = p[i];
     const c1 = ah ? [ax+(bx-ax)/2, ay] : [ax, ay+(by-ay)/2], c2 = bh ? [bx-(bx-ax)/2, by] : [bx, by-(by-ay)/2];
@@ -53,7 +73,7 @@
   const marks = N.map(n => `<marker id="s-${n[0]}" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10Z" fill="${n[6]}"/></marker>`).join("");
   const edges = E.map(([a,b,p,dash]) => {
     const c = a === "ext" ? col("ext") : col(a);
-    return `<path class="se${b === "rep" ? " res" : ""}" data-a="${a}" data-b="${b}" d="${path(p)}" stroke="${c}"${dash?` stroke-dasharray="${dash}"`:""} marker-end="url(#s-${a})"/>`;
+    return `<path class="se${b === "rep" ? " res" : ""}" data-a="${a}" data-b="${b}" d="${path(p)}" stroke="${c}"${dash?` stroke-dasharray="${dash}"`:""} marker-end="url(#s-${a})"/><path class="shit" d="${path(p)}" data-a="${a}" data-b="${b}" data-tip="${note(a,b)}"/>`;
   }).join("");
   const nodes = N.map(([id,x,y,w,h,t,c,what]) => {
     const tr = id !== "m22" ? "" : PARTS.map(([pid,px,label,tip]) => `<g class="part" data-part="${pid}" data-tip="${tip}" tabindex="0" role="button" aria-label="Транспорт (СТО): ${label}">
@@ -85,6 +105,12 @@
   });
   svg.addEventListener("mouseover", e => {
     const g = e.target.closest(".sn"), part = e.target.closest("[data-part]");
+    const line = e.target.closest(".shit");
+    svg.querySelectorAll(".se").forEach(p => p.classList.remove("lit","dim"));
+    if (line) return svg.querySelectorAll(".se").forEach(p => {
+      const on = p.nextElementSibling === line;
+      p.classList.toggle("lit", on); p.classList.toggle("dim", !on);
+    });
     if (!g) return hover(null);
     const id = g.dataset.id;
     hover(part ? [part.dataset.part, "m22"] : id === "m22" ? ["m22","m22g","m22p"] : [id]);
