@@ -87,7 +87,8 @@ header{display:grid;grid-template-columns:1fr 390px 1fr;align-items:center;gap:2
 .focus .e{opacity:.04}
 .focus .e.hi{opacity:.95;stroke-width:2.2}
 .node.sel{outline:3px solid var(--accent);outline-offset:1px}
-.zoom{position:absolute;left:14px;bottom:calc(14px + var(--dock,0px));display:flex;gap:6px}
+.zoom{position:absolute;right:14px;bottom:calc(14px + var(--dock,0px))}
+@media (min-width:901px){#graph:has(#panel:not([hidden])) .zoom{right:354px}}
 .zoom button,#panel .x{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-width:34px;height:34px;padding:0 10px;cursor:pointer}
 #panel{position:absolute;right:0;top:0;bottom:var(--dock,0px);width:340px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;cursor:auto;user-select:text;touch-action:auto}
 #panel .x{float:right}
@@ -120,7 +121,7 @@ header{display:grid;grid-template-columns:1fr 390px 1fr;align-items:center;gap:2
 <div id="tables"><div id="board"></div></div>
 <div id="graph" hidden>
   <div id="world"></div>
-  <div class="zoom"><button data-z="1.25" aria-label="Крупнее">+</button><button data-z="0.8" aria-label="Мельче">−</button><button data-z="0">Вписать</button></div>
+  <div class="zoom"><button id="fitBtn">Вписать</button></div>
   <aside id="panel" hidden></aside>
 </div>
 <div id="dock">
@@ -200,7 +201,7 @@ function drawTables(L){
 /* ---------- граф ---------- */
 // на уровнях 0 и 1 связи остаются между проверками, а требования и правила показаны строками внутри карточки
 const NW = 214, GX = 92, SX = 16, GY = 12, TOP = 30;
-let G = null, T = {x:0,y:0,k:1};
+let G = null, T = {x:0,y:0,k:1}, own = false, size = null;
 function drawGraph(L){
   const GL = Math.max(2, L), g = D.graphs[GL], gs = groupsAt(GL), W = $("world");
   const rows = k => {
@@ -248,9 +249,9 @@ function drawGraph(L){
 const apply = () => $("world").style.transform = `translate(${T.x}px,${T.y}px) scale(${T.k})`;
 function fit(){
   const b = $("graph").getBoundingClientRect(), k = Math.min((b.width-40)/G.best.W, (b.height-40)/G.best.H, 1.15);
-  T = {k, x:(b.width-G.best.W*k)/2, y:(b.height-G.best.H*k)/2}; apply();
+  T = {k, x:(b.width-G.best.W*k)/2, y:(b.height-G.best.H*k)/2}; own = false; size = b; apply();
 }
-function zoom(f, cx, cy){ const k = Math.min(3, Math.max(.08, T.k*f)); f = k/T.k; T = {k, x:cx-(cx-T.x)*f, y:cy-(cy-T.y)*f}; apply(); }
+function zoom(f, cx, cy){ const k = Math.min(3, Math.max(.08, T.k*f)); f = k/T.k; T = {k, x:cx-(cx-T.x)*f, y:cy-(cy-T.y)*f}; own = true; apply(); }
 function reach(k){
   const E = G.g.edges, hi = new Set([k]), eh = new Set();
   for (const [from,to] of [["a","b"],["b","a"]]){
@@ -324,17 +325,38 @@ $("board").onclick = e => { const c = e.target.closest(".card.x"); if (c) c.clas
 
 const gr = $("graph"); let drag = null;
 gr.addEventListener("wheel", e => { if (e.target.closest("#panel")) return; e.preventDefault(); const b = gr.getBoundingClientRect(); zoom(Math.exp(-e.deltaY*.0015), e.clientX-b.left, e.clientY-b.top); }, {passive:false});
-gr.addEventListener("pointerdown", e => { if (e.button || e.target.closest("#panel,.zoom")) return; drag = {x:e.clientX, y:e.clientY, tx:T.x, ty:T.y, moved:false, node:e.target.closest(".node")}; });
-addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX-drag.x, dy = e.clientY-drag.y; if (Math.hypot(dx,dy) > 4){ drag.moved = true; gr.classList.add("drag"); } if (drag.moved){ T.x = drag.tx+dx; T.y = drag.ty+dy; apply(); } });
-addEventListener("pointerup", () => { if (!drag) return; gr.classList.remove("drag"); if (!drag.moved) select(drag.node && drag.node.dataset.k !== S.sel ? drag.node.dataset.k : null); drag = null; });
-addEventListener("pointercancel", () => { drag = null; gr.classList.remove("drag"); });
+const touches = new Map(); let pinch = 0;
+gr.addEventListener("pointerdown", e => {
+  if (e.button || e.target.closest("#panel,.zoom")) return;
+  touches.set(e.pointerId, e);
+  drag = touches.size === 1 ? {x:e.clientX, y:e.clientY, tx:T.x, ty:T.y, moved:false, node:e.target.closest(".node")} : null; pinch = 0;
+});
+addEventListener("pointermove", e => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, e);
+  if (touches.size === 2){
+    const [p, q] = [...touches.values()], d = Math.hypot(p.clientX-q.clientX, p.clientY-q.clientY), b = gr.getBoundingClientRect();
+    if (pinch) zoom(d/pinch, (p.clientX+q.clientX)/2-b.left, (p.clientY+q.clientY)/2-b.top);
+    pinch = d; return;
+  }
+  if (!drag) return;
+  const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+  if (Math.hypot(dx,dy) > 4){ drag.moved = true; gr.classList.add("drag"); }
+  if (drag.moved){ T.x = drag.tx+dx; T.y = drag.ty+dy; own = true; apply(); }
+});
+addEventListener("pointerup", e => { touches.delete(e.pointerId); if (!drag) return; gr.classList.remove("drag"); if (!drag.moved) select(drag.node && drag.node.dataset.k !== S.sel ? drag.node.dataset.k : null); drag = null; });
+addEventListener("pointercancel", e => { touches.delete(e.pointerId); drag = null; gr.classList.remove("drag"); });
 gr.addEventListener("mouseover", e => { if (S.sel || drag) return; const n = e.target.closest(".node"); focusOn(n ? n.dataset.k : null); });
 gr.addEventListener("click", e => {
   if (e.target.closest("#panel .x")) return select(null);
-  const z = e.target.closest("[data-z]"); if (!z) return;
-  const b = gr.getBoundingClientRect(); +z.dataset.z ? zoom(+z.dataset.z, b.width/2, b.height/2) : fit();
+  if (e.target.closest("#fitBtn")) fit();
 });
-addEventListener("resize", () => { dockSize(); if (S.m === "g") drawGraph(S.L); });
+addEventListener("resize", () => dockSize());
+new ResizeObserver(() => {
+  const b = gr.getBoundingClientRect();
+  if (S.m !== "g" || !b.width || !size || (b.width === size.width && b.height === size.height)) return;
+  if (!own){ const k = S.sel; drawGraph(S.L); if (k) select(k); return; }
+  T.x += (b.width-size.width)/2; T.y += (b.height-size.height)/2; size = b; apply();   // тот же масштаб, тот же центр
+}).observe(gr);
 document.addEventListener("mousemove", e => {
   const t = e.target.closest && e.target.closest("[data-tip]"), tip = $("tip"); tip.hidden = !t || !!drag; if (tip.hidden) return;
   tip.textContent = t.dataset.tip;
