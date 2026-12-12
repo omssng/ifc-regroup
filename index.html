@@ -19,16 +19,21 @@ header{display:flex;justify-content:center;align-items:center;min-height:70px;ba
 #hbar{display:flex;align-items:center;gap:28px;width:max-content}
 .seg{display:flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--bg);flex:none}
 .seg button{border:0;background:none;padding:6px 16px;border-radius:7px;cursor:pointer;color:var(--muted)}
-.seg button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
+.seg button[aria-pressed=true]{background:#e6e9ee;color:var(--ink);font-weight:600}
 .slider{min-width:0;width:390px;flex:none}
-.slider input{display:block;width:calc(100% * 5 / 6 + 16px);margin:0 auto;accent-color:var(--accent)}
+.slider input{display:block;width:calc(100% * 5 / 6 + 16px);margin:0 auto;accent-color:#aab1be}
 .ticks{display:grid;grid-template-columns:repeat(6,1fr);margin-top:1px}
 .ticks button{border:0;background:none;padding:0;font-size:11px;line-height:1.25;color:var(--muted);cursor:pointer}
 .ticks b{display:block;font-size:14px;color:var(--ink)}
 .ticks .on{color:var(--ink);font-weight:600}
-.ticks .on b{color:var(--accent)}
-.about{font-size:12.5px;line-height:1.35;color:var(--muted);width:300px;flex:none;text-align:right}
-.about b{display:block;color:var(--ink)}
+.ticks .on b{color:var(--ink)}
+/* верхняя панель в покое показывает только выбранный уровень, остальное проявляется при наведении; ползунок по центру */
+#hbar::before{content:"";width:176px;flex:none}
+#mode{width:176px;justify-content:center}
+.slider input,.ticks button:not(.on),#mode{opacity:0;transition:opacity .18s}
+header:hover .slider input,header:hover .ticks button,header:hover #mode,
+header:has(:focus-visible) .slider input,header:has(:focus-visible) .ticks button,header:has(:focus-visible) #mode{opacity:1}
+@media (hover:none){.slider input,.ticks button:not(.on),#mode{opacity:1}}
 
 /* подвал с условными обозначениями: спрятан, поднимается язычком */
 #dock{position:fixed;left:0;right:0;bottom:0;z-index:8}
@@ -180,8 +185,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #tables,body[data-mod=oth
 </aside>
 <header>
   <div id="hbar">
-    <div class="about" id="about"></div>
-    <div class="slider">
+        <div class="slider">
       <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
       <div class="ticks" id="ticks"></div>
     </div>
@@ -379,14 +383,13 @@ function render(){
   $("mode").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m === S.m));
   $("lv").value = S.L;
   $("ticks").querySelectorAll("button").forEach((b,i)=>b.classList.toggle("on", i === S.L));
-  $("about").innerHTML = `<b>${nCheck(l.count)}. Уровень «${l.name}»</b>${esc(l.about)}`;
   legend(); dockSize();
   S.m === "t" ? drawTables(S.L) : drawGraph(S.L);
   history.replaceState(null, "", `#${S.m === "g" ? "graph" : "tables"}-${S.L}`);
 }
 const setLevel = L => { L = Math.max(0, Math.min(5, L)); if (L !== S.L){ S.L = L; render(); } };
 
-$("ticks").innerHTML = D.levels.map((l,i)=>`<button data-l="${i}"><b>${l.count}</b>${l.name}</button>`).join("");
+$("ticks").innerHTML = D.levels.map((l,i)=>`<button data-l="${i}" data-tip="${esc(nCheck(l.count) + ". " + l.about)}"><b>${l.count}</b>${l.name}</button>`).join("");
 $("ticks").onclick = e => { const b = e.target.closest("button"); if (b) setLevel(+b.dataset.l); };
 $("lv").oninput = e => setLevel(+e.target.value);
 $("mode").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== S.m){ S.m = b.dataset.m; render(); } };
