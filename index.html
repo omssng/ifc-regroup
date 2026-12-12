@@ -15,28 +15,34 @@
 html,body{height:100%}
 body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
-header{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 20px 10px;flex:none;z-index:5}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
-h1{font-size:17px;margin:0 0 2px}
-.sub{color:var(--muted);font-size:12.5px}
-.seg{display:flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--bg);flex:none}
+header{display:flex;align-items:center;gap:24px;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 16px;flex:none;z-index:5}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--bg);flex:none;margin-left:auto}
 .seg button{border:0;background:none;padding:6px 16px;border-radius:7px;cursor:pointer;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
-.ctrl{display:flex;gap:22px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.slider{flex:1 1 480px;min-width:280px}
+.slider{flex:0 0 390px;max-width:100%}
 .slider input{display:block;width:calc(100% * 5 / 6 + 16px);margin:0 auto;accent-color:var(--accent)}
-.ticks{display:grid;grid-template-columns:repeat(6,1fr);margin-top:2px}
-.ticks button{border:0;background:none;padding:0;font-size:12px;color:var(--muted);cursor:pointer}
-.ticks b{display:block;font-size:15px;color:var(--ink)}
+.ticks{display:grid;grid-template-columns:repeat(6,1fr);margin-top:1px}
+.ticks button{border:0;background:none;padding:0;font-size:11px;line-height:1.25;color:var(--muted);cursor:pointer}
+.ticks b{display:block;font-size:14px;color:var(--ink)}
 .ticks .on{color:var(--ink);font-weight:600}
 .ticks .on b{color:var(--accent)}
-.about{font-size:13px;flex:0 1 440px;min-height:37px}
-.about b{display:block}
-.legend{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted);align-items:center}
-.legend>span{display:inline-flex;align-items:center;gap:5px}
-.legend .sw{width:11px;height:11px;border-radius:3px}
-.legend .ln{width:22px;height:0;border-top:2px solid}
-.legend i{font-style:normal}
+.about{font-size:12.5px;line-height:1.35;color:var(--muted);max-width:440px}
+.about b{display:block;color:var(--ink)}
+
+/* подвал с условными обозначениями: спрятан, поднимается язычком */
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:8}
+#dockBtn{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:48px;height:21px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;box-shadow:0 -3px 10px rgba(16,24,40,.12);clip-path:inset(-14px -14px 0 -14px);cursor:pointer}
+#dockBtn:hover{color:var(--ink)}
+#dockBtn[aria-expanded=true]{bottom:calc(100% - 1px)}
+#dockBtn[aria-expanded=true] svg{transform:rotate(180deg)}
+#dockRow{display:flex;justify-content:center;flex-wrap:wrap;gap:14px 30px;padding:12px 20px 14px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--muted);max-height:60vh;overflow:auto}
+#dockRow h4{margin:0 0 5px;font-size:12px;color:var(--ink)}
+#dockRow .li{display:flex;align-items:center;gap:7px;min-height:20px}
+#dockRow .txt{flex:0 1 400px;min-width:280px}
+#dockRow .txt p{margin:0 0 5px}
+#dockRow i{font-style:normal}
+#dockRow .sw{width:11px;height:11px;border-radius:3px;flex:none}
+#dockRow .ln{width:22px;height:0;border-top:2px solid;flex:none}
 
 .chips,.olds{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
 .chip{font-size:10.5px;padding:1px 5px;border-radius:4px;background:var(--c);color:#fff;border:1px solid var(--c);white-space:nowrap}
@@ -47,7 +53,7 @@ h1{font-size:17px;margin:0 0 2px}
 .old.none{border-style:dashed;color:#a33;border-color:#e0a4a4;background:#fff6f6}
 
 /* таблички */
-#tables{flex:1;overflow:auto;padding:14px 20px 30px}
+#tables{flex:1;overflow:auto;padding:14px 16px calc(40px + var(--dock,0px))}
 .lanes{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;align-items:start}
 .lane{min-width:0}
 .lane h2{font-size:13px;margin:0 0 3px;padding:6px 10px;border-radius:8px;color:#fff;background:var(--c)}
@@ -63,8 +69,6 @@ h1{font-size:17px;margin:0 0 2px}
 .card.open .list{display:block}
 .list li{padding:3px 0;border-top:1px dotted var(--line)}
 .list b{font-weight:600;font-size:11px;color:var(--muted)}
-footer{color:var(--muted);font-size:12px;max-width:1000px;margin-top:14px}
-footer p{margin:0 0 6px}
 
 /* граф */
 #graph{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none}
@@ -83,9 +87,9 @@ footer p{margin:0 0 6px}
 .focus .e{opacity:.04}
 .focus .e.hi{opacity:.95;stroke-width:2.2}
 .node.sel{outline:3px solid var(--accent);outline-offset:1px}
-.zoom{position:absolute;left:14px;bottom:14px;display:flex;gap:6px}
+.zoom{position:absolute;left:14px;bottom:calc(14px + var(--dock,0px));display:flex;gap:6px}
 .zoom button,#panel .x{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-width:34px;height:34px;padding:0 10px;cursor:pointer}
-#panel{position:absolute;right:0;top:0;bottom:0;width:340px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;cursor:auto;user-select:text;touch-action:auto}
+#panel{position:absolute;right:0;top:0;bottom:var(--dock,0px);width:340px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;cursor:auto;user-select:text;touch-action:auto}
 #panel .x{float:right}
 #panel h3{font-size:15px;margin:2px 0 4px}
 #panel h4{font-size:12px;margin:14px 0 2px;color:var(--muted)}
@@ -96,32 +100,31 @@ footer p{margin:0 0 6px}
 @media (max-width:900px){
   body.t{display:block}
   body.t #tables{overflow:visible}
-  .top{flex-direction:column}
+  header{flex-wrap:wrap;gap:10px}
+  .seg{margin:0}
   .lanes{grid-template-columns:1fr}
-  body.g .sub,body.g .about{display:none}
+  body.g .about{display:none}
 }
 </style>
 </head>
 <body class="t">
 <header>
-  <div class="top">
-    <div><h1>Перегруппировка требований к ЦИМ АГР по проверкам</h1><div class="sub" id="src"></div></div>
-    <div class="seg" id="mode"><button data-m="t">Таблички</button><button data-m="g">Граф</button></div>
+  <div class="slider">
+    <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
+    <div class="ticks" id="ticks"></div>
   </div>
-  <div class="ctrl">
-    <div class="slider">
-      <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
-      <div class="ticks" id="ticks"></div>
-    </div>
-    <div class="about" id="about"></div>
-  </div>
-  <div class="legend" id="legend"></div>
+  <div class="about" id="about"></div>
+  <div class="seg" id="mode"><button data-m="t">Таблички</button><button data-m="g">Граф</button></div>
 </header>
-<div id="tables"><div id="board"></div><footer id="foot"></footer></div>
+<div id="tables"><div id="board"></div></div>
 <div id="graph" hidden>
   <div id="world"></div>
   <div class="zoom"><button data-z="1.25" aria-label="Крупнее">+</button><button data-z="0.8" aria-label="Мельче">−</button><button data-z="0">Вписать</button></div>
   <aside id="panel" hidden></aside>
+</div>
+<div id="dock">
+  <button id="dockBtn" aria-label="Условные обозначения" title="Условные обозначения" aria-expanded="false" aria-controls="dockRow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7l6-6 6 6"/></svg></button>
+  <div id="dockRow" hidden></div>
 </div>
 <div id="tip" hidden></div>
 <script src="data.js?v=e7443e2d"></script>
@@ -142,6 +145,10 @@ const lab = r => (/^\d/.test(r.id) ? "п. " : /^[АБ]\./.test(r.id) ? "табл
 const FLAG = {рек:["rec","рекомендация"],доп:["dop","допущение"],вне:["out","по файлам не проверить"]};
 const flagOf = r => FLAG[["вне","рек","доп"].find(f=>r.flags.includes(f))] || ["",""];
 const tipOf = r => `${lab(r)}: ${r.text}${flagOf(r)[1]?` (${flagOf(r)[1]})`:""}`;
+const nNew = D.reqs.filter(r=>r.new).length;
+const ABOUT = `<p>Источник: ${D.source}. Требования разобраны и сгруппированы ИИ, черновик для обсуждения.</p>
+<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку, стрелки ← → тоже его двигают. «Контейнер TRM» и «Открытие IFC-файла» ни с чем не склеиваются.</p>
+<p>${nNew} из ${D.reqs.length} требований в текущих карточках не упомянуты. Щелчок по карточке показывает тексты требований.</p>`;
 const S = {L:2, m:"t", sel:null};
 
 function groupsAt(L){
@@ -272,10 +279,17 @@ function select(k){
 
 /* ---------- общее ---------- */
 function legend(){
-  const a = D.stages.map(s=>`<span><i class="sw" style="background:${color(s)}"></i>${esc(s)}</span>`).join("");
-  const t = `<span><i class="chip" style="--c:#4a5263">4.3.1.1</i>обязательное</span><span><i class="chip rec" style="--c:#4a5263">4.8.2</i>рекомендация</span><span><i class="chip dop" style="--c:#4a5263">4.6.5</i>допущение</span><span><i class="chip out">6.2.2</i>по файлам не проверить</span>`;
-  const g = Object.entries(EDGE).map(([k,v])=>`<span data-tip="${esc(v[1])}"><i class="ln" style="border-color:var(--k-${k})"></i>${v[0]}</span>`).join("") + `<span data-tip="Крупные блоки нужны друг другу: такую склейку не выполнить одним проходом"><i class="ln" style="border-color:var(--k-back);border-top-style:dashed"></i>взаимная зависимость</span>`;
-  $("legend").innerHTML = a + (S.m === "t" ? t : g) + `<span><i class="old">IFC-25</i>текущая проверка</span><span><i class="old none">нет</i>в текущих карточках нет</span>`;
+  const li = (mark, text, tip) => `<div class="li"${tip?` data-tip="${esc(tip)}"`:""}>${mark}${text}</div>`;
+  const chip = (cls, id) => `<i class="chip ${cls}" style="--c:#4a5263">${id}</i>`;
+  const line = (k, dash) => `<i class="ln" style="border-color:var(--k-${k})${dash?";border-top-style:dashed":""}"></i>`;
+  const col = (h, body) => `<div><h4>${h}</h4>${body}</div>`;
+  $("dockRow").innerHTML =
+    col("Стадии", D.stages.map(s=>li(`<i class="sw" style="background:${color(s)}"></i>`, esc(s))).join("")) +
+    (S.m === "t"
+      ? col("Требования", li(chip("","4.3.1.1"),"обязательное") + li(chip("rec","4.8.2"),"рекомендация") + li(chip("dop","4.6.5"),"допущение") + li(chip("out","6.2.2"),"по файлам не проверить"))
+      : col("Связи", Object.entries(EDGE).map(([k,v])=>li(line(k), `${v[0]}: ${v[1]}`)).join("") + li(line("back",1), "взаимная зависимость: блоки нужны друг другу"))) +
+    col("Плашки", li(`<i class="old">IFC-25</i>`,"текущая проверка") + li(`<i class="old none">нет</i>`,"в текущих карточках нет")) +
+    `<div class="txt"><h4>Перегруппировка требований к ЦИМ АГР по проверкам</h4>${ABOUT}</div>`;
 }
 function render(){
   const l = D.levels[S.L];
@@ -285,13 +299,12 @@ function render(){
   $("lv").value = S.L;
   $("ticks").querySelectorAll("button").forEach((b,i)=>b.classList.toggle("on", i === S.L));
   $("about").innerHTML = `<b>${nCheck(l.count)}. Уровень «${l.name}»</b>${esc(l.about)}`;
-  legend();
+  legend(); dockSize();
   S.m === "t" ? drawTables(S.L) : drawGraph(S.L);
   history.replaceState(null, "", `#${S.m === "g" ? "graph" : "tables"}-${S.L}`);
 }
 const setLevel = L => { L = Math.max(0, Math.min(5, L)); if (L !== S.L){ S.L = L; render(); } };
 
-$("src").textContent = `Источник: ${D.source}. Требования разобраны и сгруппированы ИИ, черновик для обсуждения.`;
 $("ticks").innerHTML = D.levels.map((l,i)=>`<button data-l="${i}"><b>${l.count}</b>${l.name}</button>`).join("");
 $("ticks").onclick = e => { const b = e.target.closest("button"); if (b) setLevel(+b.dataset.l); };
 $("lv").oninput = e => setLevel(+e.target.value);
@@ -304,6 +317,8 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowRight") setLevel(S.L+1);
   if (e.key === "ArrowLeft") setLevel(S.L-1);
 });
+$("dockBtn").onclick = () => { const row = $("dockRow"); row.hidden = !row.hidden; $("dockBtn").setAttribute("aria-expanded", !row.hidden); dockSize(); };
+function dockSize(){ document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
 $("board").onclick = e => { const c = e.target.closest(".card.x"); if (c) c.classList.toggle("open"); };
 
 const gr = $("graph"); let drag = null;
@@ -318,17 +333,13 @@ gr.addEventListener("click", e => {
   const z = e.target.closest("[data-z]"); if (!z) return;
   const b = gr.getBoundingClientRect(); +z.dataset.z ? zoom(+z.dataset.z, b.width/2, b.height/2) : fit();
 });
-addEventListener("resize", () => { if (S.m === "g") drawGraph(S.L); });
+addEventListener("resize", () => { dockSize(); if (S.m === "g") drawGraph(S.L); });
 document.addEventListener("mousemove", e => {
   const t = e.target.closest && e.target.closest("[data-tip]"), tip = $("tip"); tip.hidden = !t || !!drag; if (tip.hidden) return;
   tip.textContent = t.dataset.tip;
   tip.style.left = Math.max(4, Math.min(e.clientX+14, innerWidth-tip.offsetWidth-8))+"px";
   tip.style.top = (e.clientY+18+tip.offsetHeight > innerHeight ? e.clientY-tip.offsetHeight-10 : e.clientY+18)+"px";
 });
-const nNew = D.reqs.filter(r=>r.new).length;
-$("foot").innerHTML = `<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку. «Контейнер TRM» и «Открытие IFC-файла» ни с чем не склеиваются и остаются отдельными проверками на любом уровне.</p>
-<p>Плашка IFC-NN стоит один раз, в той карточке, куда текущая проверка попадает по сути. ${nNew} из ${D.reqs.length} требований в текущих карточках не упомянуты, они отмечены красным пунктиром.</p>
-<p>Щелчок по карточке раскрывает тексты требований. Стрелки ← → переключают уровень.</p>`;
 const h = location.hash.match(/^#(graph|tables)-([0-5])$/); if (h){ S.m = h[1] === "graph" ? "g" : "t"; S.L = +h[2]; }
 render();
 </script>
