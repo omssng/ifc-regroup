@@ -451,6 +451,13 @@ function fitHeader(){
   const side = $("mode").offsetWidth + 36;   // место под переключатель, поровну с обеих сторон, чтобы ползунок был по центру
   hb.style.zoom = Math.max(DOCK_MIN, Math.min(1, (box.clientWidth-2*side) / hb.getBoundingClientRect().width));
 }
+// блок уровней стоит левее середины на один шаг ползунка (так он не кажется смещённым вправо), пока хватает места
+function shiftLevels(){
+  const hb = $("hbar"), box = document.querySelector("header"), z = +hb.style.zoom || 1;
+  hb.style.position = "relative"; hb.style.left = "0px";
+  const w = hb.getBoundingClientRect().width, step = $("ticks").offsetWidth / 6 * z;
+  hb.style.left = -Math.max(0, Math.min(step, (box.clientWidth - w) / 2 - 12)) / z + "px";
+}
 // концы ползунка совмещаются с серединами крайних подписей уровней
 function fitSlider(){
   const b = $("ticks").querySelectorAll("button"), h = document.querySelector("header").getBoundingClientRect();
@@ -458,7 +465,7 @@ function fitSlider(){
   const lv = $("lv"), from = c(b[0]), to = c(b[b.length-1]);
   lv.style.left = (from - 6) + "px"; lv.style.width = (to - from + 12) + "px";
 }
-function dockSize(){ fitHeader(); fitSlider(); fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
+function dockSize(){ fitHeader(); shiftLevels(); fitSlider(); fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
 $("board").onclick = e => { const c = e.target.closest(".card.x"); if (c) c.classList.toggle("open"); };
 
 const gr = $("graph"); let drag = null;
