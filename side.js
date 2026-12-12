@@ -95,6 +95,8 @@
     body.dataset.mod = off ? "other" : "ifc";
     stub.hidden = !off;
     if (off) stub.querySelector("h2").textContent = part ? `Транспорт (СТО): ${part[2]}` : N.find(n => n[0] === id)[5].join(" ");
+    // шапка окрашивается в цвет выбранного модуля
+    document.documentElement.style.setProperty("--mc", N.find(n => n[0] === (part ? "m22" : id))[6]);
     dispatchEvent(new Event("modulechange"));
   }
   // середина транспорта подсвечивает все его связи, боковая часть только свои и общие
