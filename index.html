@@ -35,12 +35,18 @@ header{display:grid;grid-template-columns:1fr 390px 1fr;align-items:center;gap:2
 #dockBtn:hover{color:var(--ink)}
 #dockBtn[aria-expanded=true]{bottom:calc(100% - 1px)}
 #dockBtn[aria-expanded=true] svg{transform:rotate(180deg)}
-#dockRow{display:flex;justify-content:center;flex-wrap:wrap;gap:14px 30px;padding:12px 20px 14px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--muted);max-height:60vh;overflow:auto}
-#dockRow h4{margin:0 0 5px;font-size:12px;color:var(--ink)}
-#dockRow .li{display:flex;align-items:center;gap:7px;min-height:20px}
-#dockRow .txt{flex:0 1 400px;min-width:280px}
+#dockRow{display:flex;justify-content:center;overflow-x:clip;padding:12px 0 14px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+#dockIn{display:flex;flex:0 0 auto;width:max-content;align-items:flex-start;gap:30px}
+#dockIn>div{flex:0 0 auto}
+#dockRow h4{margin:0 0 5px;font-size:12px;color:var(--ink);white-space:nowrap}
+#dockRow .li{display:flex;align-items:center;gap:7px;min-height:20px;white-space:nowrap}
+#dockIn>.txt{width:380px}
 #dockRow .txt p{margin:0 0 5px}
 #dockRow i{font-style:normal}
+#dockRow label{display:flex;align-items:center;gap:7px;min-height:20px;cursor:pointer;white-space:nowrap}
+#dockRow h4 label{min-height:0}
+#dockRow input{margin:0;accent-color:var(--accent);cursor:pointer}
+#dockRow .fl{display:grid;grid-template-columns:auto auto;grid-template-rows:repeat(4,auto);grid-auto-flow:column;column-gap:18px}
 #dockRow .sw{width:11px;height:11px;border-radius:3px;flex:none}
 #dockRow .ln{width:22px;height:0;border-top:2px solid;flex:none}
 
@@ -51,6 +57,19 @@ header{display:grid;grid-template-columns:1fr 390px 1fr;align-items:center;gap:2
 .chip.out{background:#6f7786;border-color:#6f7786}
 .old{font-size:10px;padding:0 4px;border-radius:3px;border:1px solid #b9c0cc;color:#4a5263;background:#f1f3f6;white-space:nowrap}
 .old.none{border-style:dashed;color:#a33;border-color:#e0a4a4;background:#fff6f6}
+
+/* какие файлы нужны: плашки столбиком у левого края, как в графе зависимостей */
+.pill{display:block;flex:none;width:26px;height:14px;border-radius:7px;background:var(--c);color:#fff;font:700 9.5px/14px system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;letter-spacing:.02em}
+.t-TRM{--c:#6b778c}.t-XML{--c:#a855c8}.t-BCF{--c:#d08a12}.t-DWG{--c:#1f8fc4}.t-АР{--c:#e5334f}.t-ПС{--c:#12a57a}.t-БФ{--c:#5b5fd6}
+.ft{position:absolute;left:5px;display:flex;flex-direction:column;gap:1.5px}
+.card{position:relative}
+.card .ft{top:8px}
+.node .ft{top:50%;transform:translateY(-50%)}
+body:not(.no-files) .card.f{padding-left:37px}
+body:not(.no-files) .node.f{padding-left:36px}
+body:not(.no-files) .card.f,body:not(.no-files) .node.f{min-height:calc(var(--n) * 15.5px + 14px)}
+.ftrow{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.no-files .ft,.no-files .ftrow,.no-ifc .old:not(.none),.no-none .old.none{display:none}
 
 /* таблички */
 #tables{flex:1;overflow:auto;padding:14px 16px calc(40px + var(--dock,0px))}
@@ -129,7 +148,7 @@ header{display:grid;grid-template-columns:1fr 390px 1fr;align-items:center;gap:2
   <div id="dockRow" hidden></div>
 </div>
 <div id="tip" hidden></div>
-<script src="data.js?v=e7443e2d"></script>
+<script src="data.js?v=82e588ff"></script>
 <script>
 const D = window.REGROUP;
 const $ = id => document.getElementById(id);
@@ -151,7 +170,11 @@ const nNew = D.reqs.filter(r=>r.new).length;
 const ABOUT = `<p>Источник: ${D.source}. Требования разобраны и сгруппированы ИИ, черновик для обсуждения.</p>
 <p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку, стрелки ← → тоже его двигают. «Контейнер TRM» и «Открытие IFC-файла» ни с чем не склеиваются.</p>
 <p>${nNew} из ${D.reqs.length} требований в текущих карточках не упомянуты. Щелчок по карточке показывает тексты требований.</p>`;
-const S = {L:2, m:"t", sel:null};
+const FT = {TRM:"контейнер TRM", XML:"ведомость и ТЭП", BCF:"аннотации", DWG:"2D-документация", "АР":"ЦИМ АР", "ПС":"ЦИМ ПС", "БФ":"ЦИМ БФ"};
+const filesOf = rs => Object.keys(FT).filter(f => rs.some(r => r.files.includes(f)));
+const pills = (rs, cls) => { const f = filesOf(rs); return `<div class="${cls}" data-tip="${esc("Нужны файлы: " + f.map(x=>FT[x]).join(", "))}">${f.map(x=>`<i class="pill t-${x}">${x}</i>`).join("")}</div>`; };
+const S = {L:2, m:"t", sel:null, show:{files:true, ifc:true, none:true}};
+try { Object.assign(S.show, JSON.parse(localStorage.getItem("regroup-show") || "{}")); } catch (e) {}
 
 function groupsAt(L){
   const m = new Map();
@@ -178,9 +201,9 @@ function pathOf(r, L, skip){
 /* ---------- таблички ---------- */
 function card(g, L){
   const c = color(g.st), r = g.reqs[0];
-  if (L === 0) return `<div class="card" style="--c:${c}"><div class="path">${esc(lab(r))} · ${esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500">${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
+  if (L === 0) return `<div class="card f" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}<div class="path">${esc(lab(r))} · ${esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500">${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
   const G = D.groups[g.key], p = pathOf(r, L, G.name);
-  return `<div class="card x" role="button" tabindex="0" style="--c:${c}">
+  return `<div class="card x f" role="button" tabindex="0" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}
     ${p?`<div class="path" title="${esc(p)}">${esc(p)}</div>`:""}<div class="nm">${esc(G.name)}</div>
     ${G.why?`<div class="why">${esc(G.why)}</div>`:""}<div class="meta">${KIND[G.kind]} · ${nReq(g.reqs.length)}</div>
     ${chips(g.reqs)}${olds(g.reqs)}${list(g.reqs)}</div>`;
@@ -212,7 +235,7 @@ function drawGraph(L){
     return ru.length < 2 ? "" : ru.map(x=>`<div class="row"><b>•</b> ${esc(D.groups[x].name)}</div>`).join("");
   };
   W.innerHTML = `<svg></svg>` + g.cols.flat().map(k=>{ const q = gs.get(k);
-    return `<div class="node" data-k="${esc(k)}" style="--c:${color(q.st)}"><div class="nm">${esc(D.groups[k].name)}</div>
+    return `<div class="node f" data-k="${esc(k)}" style="--c:${color(q.st)};--n:${filesOf(q.reqs).length}">${pills(q.reqs,"ft")}<div class="nm">${esc(D.groups[k].name)}</div>
       ${rows(k) || `<div class="meta">${nReq(q.reqs.length)}</div>`}${olds(q.reqs)}</div>`; }).join("");
   const el = new Map([...W.querySelectorAll(".node")].map(e=>[e.dataset.k, e])), h = new Map([...el].map(([k,e])=>[k,e.offsetHeight]));
   // высота слоя подбирается так, чтобы граф крупнее всего вписался в окно; длинный слой складывается в подколонки
@@ -275,7 +298,7 @@ function select(k){
   const dep = (me, other) => { const l = G.g.edges.filter(e=>e[me]===k);
     return l.map(e=>`<div class="dep">${esc(D.groups[e[other]].name)}<small>${EDGE[e.k][0]}${e.back?", взаимная зависимость":""}: ${esc(e.via.join("; "))}</small></div>`).join("") || `<div class="dep">нет</div>`; };
   P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">${KIND[g.kind]} · ${esc(D.groups[q.st].name)}</div><h3>${esc(g.name)}</h3>
-    ${g.why?`<div class="why">${esc(g.why)}</div>`:""}${olds(q.reqs)}<h4>Требования: ${q.reqs.length}</h4>${list(q.reqs)}<h4>Опирается на</h4>${dep("b","a")}<h4>От неё зависят</h4>${dep("a","b")}`;
+    ${g.why?`<div class="why">${esc(g.why)}</div>`:""}${pills(q.reqs,"ftrow")}${olds(q.reqs)}<h4>Требования: ${q.reqs.length}</h4>${list(q.reqs)}<h4>Опирается на</h4>${dep("b","a")}<h4>От неё зависят</h4>${dep("a","b")}`;
   P.scrollTop = 0;
 }
 
@@ -285,17 +308,20 @@ function legend(){
   const chip = (cls, id) => `<i class="chip ${cls}" style="--c:#4a5263">${id}</i>`;
   const line = (k, dash) => `<i class="ln" style="border-color:var(--k-${k})${dash?";border-top-style:dashed":""}"></i>`;
   const col = (h, body) => `<div><h4>${h}</h4>${body}</div>`;
-  $("dockRow").innerHTML =
+  const box = (k, html) => `<label><input type="checkbox" data-show="${k}"${S.show[k]?" checked":""}>${html}</label>`;
+  $("dockRow").innerHTML = `<div id="dockIn">` +
     col("Стадии", D.stages.map(s=>li(`<i class="sw" style="background:${color(s)}"></i>`, esc(s))).join("")) +
     (S.m === "t"
       ? col("Требования", li(chip("","4.3.1.1"),"обязательное") + li(chip("rec","4.8.2"),"рекомендация") + li(chip("dop","4.6.5"),"допущение") + li(chip("out","6.2.2"),"по файлам не проверить"))
       : col("Связи", Object.entries(EDGE).map(([k,v])=>li(line(k), `${v[0]}: ${v[1]}`)).join("") + li(line("back",1), "взаимная зависимость: блоки нужны друг другу"))) +
-    col("Плашки", li(`<i class="old">IFC-25</i>`,"текущая проверка") + li(`<i class="old none">нет</i>`,"в текущих карточках нет")) +
-    `<div class="txt"><h4>Перегруппировка требований к ЦИМ АГР по проверкам</h4>${ABOUT}</div>`;
+    col("Показывать на карточках", box("ifc", `<i class="old">IFC-25</i>текущая проверка`) + box("none", `<i class="old none">нет</i>в текущих карточках нет`)) +
+    col(box("files","какие файлы нужны"), `<div class="fl">${Object.entries(FT).map(([k,v])=>li(`<i class="pill t-${k}">${k}</i>`, v)).join("")}</div>`) +
+    `<div class="txt"><h4>Перегруппировка требований к ЦИМ АГР по проверкам</h4>${ABOUT}</div></div>`;
 }
+function bodyClass(){ document.body.className = [S.m, ...Object.keys(S.show).filter(k=>!S.show[k]).map(k=>"no-"+k)].join(" "); }
 function render(){
   const l = D.levels[S.L];
-  document.body.className = S.m;
+  bodyClass();
   $("tables").hidden = S.m !== "t"; $("graph").hidden = S.m !== "g";
   $("mode").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m === S.m));
   $("lv").value = S.L;
@@ -320,7 +346,21 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft") setLevel(S.L-1);
 });
 $("dockBtn").onclick = () => { const row = $("dockRow"); row.hidden = !row.hidden; $("dockBtn").setAttribute("aria-expanded", !row.hidden); dockSize(); };
-function dockSize(){ document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
+$("dockRow").onchange = e => {
+  const k = e.target.dataset.show; if (!k) return;
+  S.show[k] = e.target.checked; bodyClass();
+  try { localStorage.setItem("regroup-show", JSON.stringify(S.show)); } catch (err) {}
+  dockSize();
+  if (S.m === "g"){ const t = {...T}, moved = own, sel = S.sel; drawGraph(S.L); if (moved){ T = t; own = true; apply(); } if (sel) select(sel); }   // высота карточек изменилась
+};
+const DOCK_MIN = .6;   // меньше подвал не уменьшается, дальше края обрезаются поровну
+function fitDock(){
+  const box = $("dockRow"), row = $("dockIn");
+  if (!row || !box.clientWidth) return;
+  row.style.zoom = 1;
+  row.style.zoom = Math.max(DOCK_MIN, Math.min(1, (box.clientWidth-32) / row.getBoundingClientRect().width));
+}
+function dockSize(){ fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
 $("board").onclick = e => { const c = e.target.closest(".card.x"); if (c) c.classList.toggle("open"); };
 
 const gr = $("graph"); let drag = null;
