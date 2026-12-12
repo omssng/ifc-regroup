@@ -7,196 +7,340 @@
 <title>Перегруппировка требований к ЦИМ АГР по проверкам</title>
 <style>
 :root{
-  --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#6b7385; --line:#dde1e8;
-  --s0:#3b6fb6; --s1:#2f9a8a; --s2:#c07a2c; --s3:#8a5bb5; --s4:#c2475c;
+  --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#5f677a; --line:#dde1e8; --accent:#0d5bd7;
+  --b:#2b3242; --s0:#3b6fb6; --s1:#24806f; --s2:#a8641b; --s3:#8a5bb5; --s4:#c2475c;
+  --k-gate:#b23b3b; --k-logic:#d9821a; --k-scope:#3d7fd6; --k-data:#7d8798; --k-rule:#8b5fd1; --k-back:#e0218a;
 }
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 20px 10px}
+html,body{height:100%}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 20px 10px;flex:none;z-index:5}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
 h1{font-size:17px;margin:0 0 2px}
 .sub{color:var(--muted);font-size:12.5px}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--bg);flex:none}
+.seg button{border:0;background:none;padding:6px 16px;border-radius:7px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
 .ctrl{display:flex;gap:22px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.slider{flex:1 1 520px;min-width:360px}
-.ticks{display:grid;grid-template-columns:repeat(6,1fr);font-size:12px;color:var(--muted);margin-top:2px}
-.ticks span{text-align:center;cursor:pointer;user-select:none}
-.ticks span b{display:block;font-size:15px;color:var(--ink)}
-.ticks span.on{color:var(--ink);font-weight:600}
-.ticks span.on b{color:#0d5bd7}
-input[type=range]{width:100%;margin:0;accent-color:#0d5bd7}
-.big{min-width:190px}
-.big .n{font-size:30px;font-weight:700;line-height:1}
-.big .t{font-size:12.5px;color:var(--muted)}
-.about{font-size:13px;max-width:440px}
+.slider{flex:1 1 480px;min-width:280px}
+.slider input{display:block;width:calc(100% * 5 / 6 + 16px);margin:0 auto;accent-color:var(--accent)}
+.ticks{display:grid;grid-template-columns:repeat(6,1fr);margin-top:2px}
+.ticks button{border:0;background:none;padding:0;font-size:12px;color:var(--muted);cursor:pointer}
+.ticks b{display:block;font-size:15px;color:var(--ink)}
+.ticks .on{color:var(--ink);font-weight:600}
+.ticks .on b{color:var(--accent)}
+.about{font-size:13px;flex:0 1 440px;min-height:37px}
 .about b{display:block}
-.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted);align-items:center}
-.legend .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.legend .chip,.legend .old{margin-right:5px}
-@media (max-width:900px){header{position:static}main{grid-template-columns:1fr}}
-main{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:12px;padding:14px 20px 40px;align-items:start}
-.lane{min-width:0}
-.lane h2{font-size:13px;margin:0 0 3px;padding:6px 10px;border-radius:8px;color:#fff}
-.lane .lw{font-size:11.5px;color:var(--muted);margin:0 2px 8px}
-.card{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:7px 9px 8px;margin-bottom:8px;cursor:pointer}
-.card:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
-.card .path{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .nm{font-weight:600;font-size:13px}
-.card .why{font-size:11.5px;color:var(--muted);margin-top:2px}
-.card .meta{font-size:11px;color:var(--muted);margin-top:4px}
-.chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
-.chip{display:inline-block;font-size:10.5px;padding:1px 5px;border-radius:4px;background:var(--c);color:#fff;border:1px solid var(--c);white-space:nowrap}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted);align-items:center}
+.legend>span{display:inline-flex;align-items:center;gap:5px}
+.legend .sw{width:11px;height:11px;border-radius:3px}
+.legend .ln{width:22px;height:0;border-top:2px solid}
+.legend i{font-style:normal}
+
+.chips,.olds{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.chip{font-size:10.5px;padding:1px 5px;border-radius:4px;background:var(--c);color:#fff;border:1px solid var(--c);white-space:nowrap}
 .chip.rec{background:#fff;color:var(--c);border-style:dashed}
-.chip.dop{background:repeating-linear-gradient(135deg,var(--c) 0 3px,rgba(255,255,255,.55) 3px 6px);color:#fff;text-shadow:0 0 2px rgba(0,0,0,.6)}
-.chip.out{background:#9aa1ad;border-color:#9aa1ad}
-.olds{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
-.old{font-size:10px;padding:0 4px;border-radius:3px;border:1px solid #b9c0cc;color:#4a5263;background:#f1f3f6}
+.chip.dop{background:color-mix(in srgb,var(--c) 18%,#fff);color:var(--c)}
+.chip.out{background:#6f7786;border-color:#6f7786}
+.old{font-size:10px;padding:0 4px;border-radius:3px;border:1px solid #b9c0cc;color:#4a5263;background:#f1f3f6;white-space:nowrap}
 .old.none{border-style:dashed;color:#a33;border-color:#e0a4a4;background:#fff6f6}
-.list{display:none;margin:6px 0 0;padding:0;list-style:none;font-size:12px}
+
+/* таблички */
+#tables{flex:1;overflow:auto;padding:14px 20px 30px}
+.gates{display:flex;gap:12px;margin-bottom:14px;align-items:stretch}
+.gate{flex:1;min-width:0;border:2px solid var(--b);border-radius:10px;background:var(--panel);padding:8px 10px}
+.gate h2{color:var(--b);padding:0;margin:0;font-size:14px}
+.gate .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:6px}
+.gate .card{margin:0}
+.then{align-self:center;color:var(--muted);font-size:20px}
+.lanes{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;align-items:start}
+.lane{min-width:0}
+.lane h2{font-size:13px;margin:0 0 3px;padding:6px 10px;border-radius:8px;color:#fff;background:var(--c)}
+.lw{font-size:11.5px;color:var(--muted);margin:0 2px 8px}
+.card{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:7px 9px 8px;margin-bottom:8px}
+.card.x{cursor:pointer}
+.card.x:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.path{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm{font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.why,.meta{font-size:11.5px;color:var(--muted);margin-top:2px}
+.list{margin:6px 0 0;padding:0;list-style:none;font-size:12px}
+.card .list{display:none}
 .card.open .list{display:block}
 .list li{padding:3px 0;border-top:1px dotted var(--line)}
-.list li code{font-size:11px;color:var(--muted);margin-right:4px}
-.card.single .chips{display:none}
-#tip{position:fixed;pointer-events:none;background:#1d2330;color:#fff;font-size:12px;padding:6px 8px;border-radius:6px;max-width:360px;display:none;z-index:20}
-footer{padding:0 20px 30px;color:var(--muted);font-size:12px;max-width:1100px}
+.list b{font-weight:600;font-size:11px;color:var(--muted)}
+footer{color:var(--muted);font-size:12px;max-width:1000px;margin-top:14px}
+footer p{margin:0 0 6px}
+
+/* граф */
+#graph{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none}
+#graph.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#world svg{position:absolute;left:0;top:0;overflow:visible}
+.e{fill:none;stroke-width:1.5;opacity:.38}
+.e.back{stroke-dasharray:6 4;opacity:.95;stroke-width:2}
+.hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke}
+.ch{position:absolute;top:0;font-size:12px;color:var(--muted);white-space:nowrap}
+.node{position:absolute;width:214px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;padding:6px 8px;cursor:pointer;box-shadow:0 1px 3px rgba(20,25,40,.1)}
+.node.gatenode{border:2px solid var(--b);border-left-width:7px}
+.node .nm{font-size:12.5px;line-height:1.25}
+.node .row{font-size:10.5px;line-height:1.3;border-top:1px solid var(--line);padding:3px 0;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.node .row b{color:var(--c)}
+.focus .node:not(.hi){opacity:.18}
+.focus .e{opacity:.04}
+.focus .e.hi{opacity:.95;stroke-width:2.2}
+.node.sel{outline:3px solid var(--accent);outline-offset:1px}
+.zoom{position:absolute;left:14px;bottom:14px;display:flex;gap:6px}
+.zoom button,#panel .x{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-width:34px;height:34px;padding:0 10px;cursor:pointer}
+#panel{position:absolute;right:0;top:0;bottom:0;width:340px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;cursor:auto;user-select:text;touch-action:auto}
+#panel .x{float:right}
+#panel h3{font-size:15px;margin:2px 0 4px}
+#panel h4{font-size:12px;margin:14px 0 2px;color:var(--muted)}
+#panel .dep{font-size:12px;padding:3px 0;border-top:1px dotted var(--line)}
+#panel .dep small{display:block;color:var(--muted)}
+[hidden]{display:none!important}
+#tip{position:fixed;pointer-events:none;background:#1d2330;color:#fff;font-size:12px;padding:6px 8px;border-radius:6px;max-width:340px;z-index:20;white-space:pre-line}
+@media (max-width:900px){
+  body.t{display:block}
+  body.t #tables{overflow:visible}
+  .top,.gates{flex-direction:column}
+  .then{transform:rotate(90deg)}
+  .lanes{grid-template-columns:1fr}
+  body.g .sub,body.g .about{display:none}
+}
 </style>
 </head>
-<body>
+<body class="t">
 <header>
-  <h1>Перегруппировка требований к ЦИМ АГР по проверкам</h1>
-  <div class="sub" id="src"></div>
+  <div class="top">
+    <div><h1>Перегруппировка требований к ЦИМ АГР по проверкам</h1><div class="sub" id="src"></div></div>
+    <div class="seg" id="mode"><button data-m="t">Таблички</button><button data-m="g">Граф</button></div>
+  </div>
   <div class="ctrl">
     <div class="slider">
-      <input id="lv" type="range" min="0" max="5" step="1" value="2" aria-label="Порог склеивания">
+      <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
       <div class="ticks" id="ticks"></div>
     </div>
-    <div class="big"><div class="n" id="cnt"></div><div class="t" id="cntt"></div></div>
     <div class="about" id="about"></div>
   </div>
   <div class="legend" id="legend"></div>
 </header>
-<main id="board"></main>
-<footer id="foot"></footer>
-<div id="tip"></div>
-<script src="data.js"></script>
+<div id="tables"><div id="board"></div><footer id="foot"></footer></div>
+<div id="graph" hidden>
+  <div id="world"></div>
+  <div class="zoom"><button data-z="1.25" aria-label="Крупнее">+</button><button data-z="0.8" aria-label="Мельче">−</button><button data-z="0">Вписать</button></div>
+  <aside id="panel" hidden></aside>
+</div>
+<div id="tip" hidden></div>
+<script src="data.js?v=44b65c68"></script>
 <script>
 const D = window.REGROUP;
-const COLORS = ["var(--s0)","var(--s1)","var(--s2)","var(--s3)","var(--s4)"];
-const KINDNAME = {S:"стадия",M:"модуль",G:"группа",C:"проверка",R:"правило"};
-const stageIdx = Object.fromEntries(D.stages.map((s,i)=>[s,i]));
 const $ = id => document.getElementById(id);
-const plural = (n, a, b, c) => { const m10=n%10, m100=n%100; return m10==1&&m100!=11?a:(m10>=2&&m10<=4&&(m100<10||m100>=20)?b:c); };
-const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-
-$("src").textContent = "Источник: " + D.source + ". Требования разобраны и сгруппированы ИИ; порог склеивания меняется ползунком.";
-
-// шкала уровней
-$("ticks").innerHTML = D.levels.map((l,i)=>`<span data-l="${i}"><b>${l.count}</b>${l.name}</span>`).join("");
-$("ticks").onclick = e => { const s = e.target.closest("span"); if (s) setLevel(+s.dataset.l); };
-
-// легенда
-$("legend").innerHTML =
-  D.stages.map((s,i)=>`<span><i class="sw" style="background:${COLORS[i]}"></i>${esc(D.groups[s].name)}</span>`).join("") +
-  `<span><i class="chip" style="--c:#555">4.1.2</i>обязательное</span>` +
-  `<span><i class="chip rec" style="--c:#555">4.8.2</i>рекомендация</span>` +
-  `<span><i class="chip dop" style="--c:#555">4.6.5</i>допущение</span>` +
-  `<span><i class="chip out">6.2.2</i>не проверяется по файлам</span>` +
-  `<span><i class="old">IFC-01</i>текущая проверка с этим пунктом</span>` +
-  `<span><i class="old none">нет</i>в текущем делении пункта нет</span>`;
-
-const lab = r => /^\d/.test(r.id) ? "п. " + r.id : r.id.startsWith("прил") ? r.id : "табл. " + r.id;
-function chipCls(r){ return r.flags.includes("вне") ? "out" : r.flags.includes("рек") ? "rec" : r.flags.includes("доп") ? "dop" : ""; }
-function flagWord(r){ return r.flags.map(f=>({рек:"рекомендация",доп:"допущение",вне:"не по файлам"}[f])).join(", "); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const plural = (n, a, b, c) => { const d=n%10, h=n%100; return d===1&&h!==11?a:d>=2&&d<=4&&(h<12||h>14)?b:c; };
+const nCheck = n => n + " " + plural(n,"проверка","проверки","проверок");
+const nReq = n => n + " " + plural(n,"требование","требования","требований");
+const KIND = {B:"входной барьер",S:"стадия",M:"модуль",G:"группа",C:"проверка",R:"правило"};
+const EDGE = {
+  gate:["допуск","без неё следующая не запускается"], logic:["предпосылка","при её провале результат следующей недостоверен"],
+  scope:["выбор файлов","какой файл к какому разделу относится"], data:["данные","передаёт выборку или значения"], rule:["общее правило","как читать данные"],
+};
+const color = st => D.barriers.includes(st) ? "var(--b)" : `var(--s${D.stages.indexOf(st)})`;
+const lab = r => (/^\d/.test(r.id) ? "п. " : /^[АБ]\./.test(r.id) ? "табл. " : "") + r.id;
+const FLAG = {рек:["rec","рекомендация"],доп:["dop","допущение"],вне:["out","по файлам не проверить"]};
+const flagOf = r => FLAG[["вне","рек","доп"].find(f=>r.flags.includes(f))] || ["",""];
+const tipOf = r => `${lab(r)}: ${r.text}${flagOf(r)[1]?` (${flagOf(r)[1]})`:""}`;
+const S = {L:2, m:"t", sel:null};
 
 function groupsAt(L){
-  const map = new Map();
+  const m = new Map();
   for (const r of D.reqs){
     const k = r.lv[L];
-    if (!map.has(k)) map.set(k, {key:k, reqs:[], stage:stageIdx[r.lv[5]], r0:r});
-    map.get(k).reqs.push(r);
+    if (!m.has(k)) m.set(k, {key:k, reqs:[], st:r.lv[5]});
+    m.get(k).reqs.push(r);
   }
-  return [...map.values()];
+  return m;
+}
+const chips = rs => `<div class="chips">${rs.map(r=>`<span class="chip ${flagOf(r)[0]}" data-id="${esc(r.id)}" data-tip="${esc(tipOf(r))}">${esc(r.id)}</span>`).join("")}</div>`;
+function olds(rs){
+  const o = rs.flatMap(r=>r.ifc), n = rs.filter(r=>r.new).length;
+  const none = n ? `<span class="old none" data-tip="${esc("Нет в текущих карточках: " + rs.filter(r=>r.new).map(r=>r.id).join(", "))}">${n===rs.length ? "нет в текущем делении" : "новых: " + n}</span>` : "";
+  return o.length || n ? `<div class="olds">${o.map(x=>`<span class="old" data-tip="${esc(x + ": " + D.ifcNames[x])}">${esc(x)}</span>`).join("")}${none}</div>` : "";
+}
+const list = rs => `<ul class="list">${rs.map(r=>`<li><b>${esc(lab(r))}</b> ${esc(r.text)}${flagOf(r)[1]?` <i>(${flagOf(r)[1]})</i>`:""}</li>`).join("")}</ul>`;
+function pathOf(r, L, skip){
+  const out = [];
+  for (let i = 4; i > L; i--){ const n = D.groups[r.lv[i]].name; if (n !== skip && !out.includes(n)) out.push(n); }
+  return out.join(" › ");
 }
 
-function cardHTML(g, L){
-  const c = COLORS[g.stage];
-  const olds = [...new Set(g.reqs.flatMap(r=>r.old))];
-  let name, path = "", why = "", kind = "";
-  if (L === 0){
-    const r = g.r0;
-    name = r.text;
-    const parent = D.groups[r.lv[2]];
-    path = lab(r) + " · " + parent.name;
-  } else {
-    const gr = D.groups[g.key];
-    name = gr.name; why = gr.why; kind = KINDNAME[gr.kind];
-    // путь: имена уровней выше текущего (до модуля), без стадии — она в заголовке колонки
-    const r = g.reqs[0], seen = new Set([gr.name]), up = [];
-    for (let i = L+1; i <= 4; i++){ const n = D.groups[r.lv[i]].name; if (!seen.has(n)) { seen.add(n); up.unshift(n); } }
-    path = up.join(" › ");
-  }
-  const chips = g.reqs.map(r=>`<span class="chip ${chipCls(r)}" data-id="${esc(r.id)}" data-tip="${esc(lab(r)+": "+r.text+(r.flags.length?" ("+flagWord(r)+")":""))}">${esc(r.id)}</span>`).join("");
-  const oldHTML = olds.length ? olds.map(o=>`<span class="old">${esc(o)}</span>`).join("") : `<span class="old none">нет в текущем делении</span>`;
-  const n = g.reqs.length;
-  const list = L>0 ? `<ul class="list">${g.reqs.map(r=>`<li><code>${esc(r.id)}</code>${esc(r.text)}${r.flags.length?` <i>(${flagWord(r)})</i>`:""}</li>`).join("")}</ul>` : "";
-  return `<div class="card ${L===0?"single":""}" style="--c:${c}" data-key="${esc(g.key)}">
-    ${path?`<div class="path" title="${esc(path)}">${esc(path)}</div>`:""}
-    <div class="nm">${esc(name)}</div>
-    ${why?`<div class="why">${esc(why)}</div>`:""}
-    ${L>0?`<div class="meta">${kind} · ${n} ${plural(n,"требование","требования","требований")}</div>`:""}
-    <div class="chips">${chips}</div>
-    <div class="olds">${oldHTML}</div>
-    ${list}
-  </div>`;
+/* ---------- таблички ---------- */
+function card(g, L){
+  const c = color(g.st), r = g.reqs[0];
+  if (L === 0) return `<div class="card" style="--c:${c}"><div class="path">${esc(lab(r))}${D.barriers.includes(g.st)?"":" · "+esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500">${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
+  const G = D.groups[g.key], p = D.barriers.includes(g.st) ? "" : pathOf(r, L, G.name);
+  return `<div class="card x" role="button" tabindex="0" style="--c:${c}">
+    ${p?`<div class="path" title="${esc(p)}">${esc(p)}</div>`:""}<div class="nm">${esc(G.name)}</div>
+    ${G.why?`<div class="why">${esc(G.why)}</div>`:""}<div class="meta">${KIND[G.kind]} · ${nReq(g.reqs.length)}</div>
+    ${chips(g.reqs)}${olds(g.reqs)}${list(g.reqs)}</div>`;
 }
-
-let cur = -1;
-function setLevel(L){
-  L = Math.max(0, Math.min(5, L));
-  // FLIP: запомнить положения карточек требований
-  const before = new Map();
-  document.querySelectorAll(".chip[data-id]").forEach(el=>before.set(el.dataset.id, el.getBoundingClientRect()));
-  cur = L; $("lv").value = L;
-  document.querySelectorAll("#ticks span").forEach(s=>s.classList.toggle("on", +s.dataset.l === L));
-  const lev = D.levels[L];
-  $("cnt").textContent = lev.count;
-  $("cntt").textContent = (L===0 ? "проверок, если на каждое требование своя" : L===5 ? "проверок при минимальном делении" : plural(lev.count,"проверка","проверки","проверок") + " на уровне «" + lev.name + "»");
-  $("about").innerHTML = `<b>Уровень ${L}: ${lev.name}</b>${esc(lev.about)}`;
-  const gs = groupsAt(L);
-  $("board").innerHTML = D.stages.map((s,i)=>{
-    const lane = gs.filter(g=>g.stage===i);
-    const nreq = lane.reduce((a,g)=>a+g.reqs.length,0);
-    return `<section class="lane"><h2 style="background:${COLORS[i]}">${esc(D.groups[s].name)}</h2>
-      <div class="lw">${lane.length} ${plural(lane.length,"проверка","проверки","проверок")} · ${nreq} ${plural(nreq,"требование","требования","требований")}</div>
-      ${lane.map(g=>cardHTML(g,L)).join("")}</section>`;
-  }).join("");
-  if (L===0) return;
-  document.querySelectorAll(".chip[data-id]").forEach(el=>{
-    const b = before.get(el.dataset.id); if (!b) return;
-    const a = el.getBoundingClientRect();
-    const dx = b.left - a.left, dy = b.top - a.top;
-    if (Math.abs(dx)+Math.abs(dy) < 1) return;
-    el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:420,easing:"cubic-bezier(.2,.7,.2,1)"});
+function drawTables(L){
+  const before = new Map([...document.querySelectorAll("#board .chip")].map(e=>[e.dataset.id, e.getBoundingClientRect()]));
+  const gs = [...groupsAt(L).values()], of = s => gs.filter(g=>g.st===s);
+  $("board").innerHTML = `<div class="gates">${D.barriers.map((b,i)=>`<section class="gate" style="flex-grow:${i+1}"><h2>Барьер ${i+1}. ${esc(b)}</h2><div class="cards">${of(b).map(g=>card(g,L)).join("")}</div></section>`).join('<div class="then">→</div>')}</div>
+  <div class="lanes">${D.stages.map(s=>{ const l = of(s); return `<section class="lane"><h2 style="--c:${color(s)}">${esc(D.groups[s].name)}</h2>
+    <div class="lw">${nCheck(l.length)} · ${nReq(l.reduce((a,g)=>a+g.reqs.length,0))}</div>${l.map(g=>card(g,L)).join("")}</section>`; }).join("")}</div>`;
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  document.querySelectorAll("#board .chip").forEach(e=>{
+    const b = before.get(e.dataset.id); if (!b) return;
+    const a = e.getBoundingClientRect(), dx = b.left-a.left, dy = b.top-a.top;
+    if (Math.abs(dx)+Math.abs(dy) > 1) e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:420,easing:"cubic-bezier(.2,.7,.2,1)"});
   });
 }
 
+/* ---------- граф ---------- */
+// на уровнях 0 и 1 связи остаются между проверками, а требования и правила показаны строками внутри карточки
+const NW = 214, GX = 92, SX = 16, GY = 12, TOP = 30;
+let G = null, T = {x:0,y:0,k:1};
+function drawGraph(L){
+  const GL = Math.max(2, L), g = D.graphs[GL], gs = groupsAt(GL), W = $("world");
+  const rows = k => {
+    const rs = gs.get(k).reqs;
+    if (L >= 2) return "";
+    if (L === 0) return rs.map(r=>`<div class="row"><b>${esc(r.id)}</b> ${esc(r.text)}</div>`).join("");
+    const ru = [...new Set(rs.map(r=>r.lv[1]))];
+    return ru.length < 2 ? "" : ru.map(x=>`<div class="row"><b>•</b> ${esc(D.groups[x].name)}</div>`).join("");
+  };
+  W.innerHTML = `<svg></svg>` + g.cols.flat().map(k=>{ const q = gs.get(k);
+    return `<div class="node ${D.barriers.includes(k)?"gatenode":""}" data-k="${esc(k)}" style="--c:${color(q.st)}"><div class="nm">${esc(D.groups[k].name)}</div>
+      ${rows(k) || `<div class="meta">${nReq(q.reqs.length)}</div>`}${olds(q.reqs)}</div>`; }).join("");
+  const el = new Map([...W.querySelectorAll(".node")].map(e=>[e.dataset.k, e])), h = new Map([...el].map(([k,e])=>[k,e.offsetHeight]));
+  // высота слоя подбирается так, чтобы граф крупнее всего вписался в окно; длинный слой складывается в подколонки
+  const box = $("graph").getBoundingClientRect();
+  const lay = cap => {
+    let x = 0, H = 0; const P = new Map(), heads = [];
+    g.cols.forEach((col,d)=>{
+      const subs = [[]]; let y = 0;
+      col.forEach(k=>{ if (y && y + h.get(k) > cap){ subs.push([]); y = 0; } subs.at(-1).push(k); y += h.get(k)+GY; });
+      heads.push([x,d]);
+      subs.forEach((s,i)=>{ let yy = 0; s.forEach(k=>{ P.set(k,{x:x+i*(NW+SX), y:yy, h:h.get(k), s}); yy += h.get(k)+GY; }); H = Math.max(H, yy); });
+      x += subs.length*(NW+SX) - SX + GX;
+    });
+    return {P, heads, W:x-GX, H:H+TOP};
+  };
+  let best = null;
+  for (let cap = Math.max(...h.values()); cap < 9000; cap *= 1.12){
+    const q = lay(cap), k = Math.min(box.width/q.W, box.height/q.H);
+    if (!best || k > best.k) best = {...q, k};
+  }
+  best.P.forEach(p=>{ const full = p.s.reduce((a,k)=>a+h.get(k)+GY, 0); p.off = TOP + (best.H - TOP - full)/2; });
+  best.P.forEach((p,k)=>{ p.y += p.off; const e = el.get(k); e.style.left = p.x+"px"; e.style.top = p.y+"px"; });
+  best.heads.forEach(([x,d])=>W.insertAdjacentHTML("beforeend", `<div class="ch" style="left:${x}px">Слой ${d+1}</div>`));
+  const svg = W.querySelector("svg"); svg.setAttribute("width", best.W); svg.setAttribute("height", best.H);
+  const mk = [...Object.keys(EDGE),"back"].map(k=>`<marker id="m-${k}" viewBox="0 -4 8 8" refX="8" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,-4L8,0L0,4Z" fill="var(--k-${k})"/></marker>`).join("");
+  svg.innerHTML = `<defs>${mk}</defs>` + g.edges.map((e,i)=>{
+    const a = best.P.get(e.a), b = best.P.get(e.b), x1 = a.x+NW, y1 = a.y+a.h/2, x2 = b.x, y2 = b.y+b.h/2, dx = e.back ? 90 : Math.max(34,(x2-x1)*.5);
+    const d = `M${x1},${y1}C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`, k = e.back ? "back" : e.k;
+    const t = `${D.groups[e.a].name} → ${D.groups[e.b].name}\n${e.back?"Взаимная зависимость. ":""}${EDGE[e.k][0]}: ${e.via.slice(0,4).join("; ")}${e.via.length>4?` и ещё ${e.via.length-4}`:""}`;
+    return `<path class="e ${e.back?"back":""}" data-i="${i}" d="${d}" stroke="var(--k-${k})" marker-end="url(#m-${k})"/><path class="hit" d="${d}" data-tip="${esc(t)}"/>`;
+  }).join("");
+  G = {g, gs, best}; fit(); select(null);
+}
+const apply = () => $("world").style.transform = `translate(${T.x}px,${T.y}px) scale(${T.k})`;
+function fit(){
+  const b = $("graph").getBoundingClientRect(), k = Math.min((b.width-40)/G.best.W, (b.height-40)/G.best.H, 1.15);
+  T = {k, x:(b.width-G.best.W*k)/2, y:(b.height-G.best.H*k)/2}; apply();
+}
+function zoom(f, cx, cy){ const k = Math.min(3, Math.max(.08, T.k*f)); f = k/T.k; T = {k, x:cx-(cx-T.x)*f, y:cy-(cy-T.y)*f}; apply(); }
+function reach(k){
+  const E = G.g.edges, hi = new Set([k]), eh = new Set();
+  for (const [from,to] of [["a","b"],["b","a"]]){
+    const q = [k], seen = new Set(q);
+    while (q.length){ const v = q.pop(); E.forEach((e,i)=>{ if (e.back || e[from] !== v) return; eh.add(i); if (!seen.has(e[to])){ seen.add(e[to]); hi.add(e[to]); q.push(e[to]); } }); }
+  }
+  E.forEach((e,i)=>{ if (e.back && (e.a===k||e.b===k)){ eh.add(i); hi.add(e.a); hi.add(e.b); } });
+  return [hi, eh];
+}
+function focusOn(k){
+  const W = $("world"); W.classList.toggle("focus", !!k);
+  const [hi, eh] = k ? reach(k) : [new Set(), new Set()];
+  W.querySelectorAll(".node").forEach(n=>n.classList.toggle("hi", hi.has(n.dataset.k)));
+  W.querySelectorAll(".e").forEach(e=>e.classList.toggle("hi", eh.has(+e.dataset.i)));
+}
+function select(k){
+  S.sel = k; focusOn(k);
+  $("world").querySelectorAll(".node").forEach(n=>n.classList.toggle("sel", n.dataset.k === k));
+  const P = $("panel"); P.hidden = !k; if (!k) return;
+  const q = G.gs.get(k), g = D.groups[k];
+  const dep = (me, other) => { const l = G.g.edges.filter(e=>e[me]===k);
+    return l.map(e=>`<div class="dep">${esc(D.groups[e[other]].name)}<small>${EDGE[e.k][0]}${e.back?", взаимная зависимость":""}: ${esc(e.via.join("; "))}</small></div>`).join("") || `<div class="dep">нет</div>`; };
+  P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">${KIND[g.kind]} · ${esc(D.groups[q.st].name)}</div><h3>${esc(g.name)}</h3>
+    ${g.why?`<div class="why">${esc(g.why)}</div>`:""}${olds(q.reqs)}<h4>Требования: ${q.reqs.length}</h4>${list(q.reqs)}<h4>Опирается на</h4>${dep("b","a")}<h4>От неё зависят</h4>${dep("a","b")}`;
+  P.scrollTop = 0;
+}
+
+/* ---------- общее ---------- */
+function legend(){
+  const st = [...D.barriers, ...D.stages];
+  const a = (D.barriers.length ? `<span><i class="sw" style="background:var(--b)"></i>Входные барьеры</span>` : "") + D.stages.map(s=>`<span><i class="sw" style="background:${color(s)}"></i>${esc(s)}</span>`).join("");
+  const t = `<span><i class="chip" style="--c:#4a5263">4.3.1.1</i>обязательное</span><span><i class="chip rec" style="--c:#4a5263">4.8.2</i>рекомендация</span><span><i class="chip dop" style="--c:#4a5263">4.6.5</i>допущение</span><span><i class="chip out">6.2.2</i>по файлам не проверить</span>`;
+  const g = Object.entries(EDGE).map(([k,v])=>`<span data-tip="${esc(v[1])}"><i class="ln" style="border-color:var(--k-${k})"></i>${v[0]}</span>`).join("") + `<span data-tip="Крупные блоки нужны друг другу: такую склейку не выполнить одним проходом"><i class="ln" style="border-color:var(--k-back);border-top-style:dashed"></i>взаимная зависимость</span>`;
+  $("legend").innerHTML = a + (S.m === "t" ? t : g) + `<span><i class="old">IFC-25</i>текущая проверка</span><span><i class="old none">нет</i>в текущих карточках нет</span>`;
+}
+function render(){
+  const l = D.levels[S.L];
+  document.body.className = S.m;
+  $("tables").hidden = S.m !== "t"; $("graph").hidden = S.m !== "g";
+  $("mode").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m === S.m));
+  $("lv").value = S.L;
+  $("ticks").querySelectorAll("button").forEach((b,i)=>b.classList.toggle("on", i === S.L));
+  $("about").innerHTML = `<b>${nCheck(l.count)}. Уровень «${l.name}»</b>${esc(l.about)}`;
+  legend();
+  S.m === "t" ? drawTables(S.L) : drawGraph(S.L);
+  history.replaceState(null, "", `#${S.m === "g" ? "graph" : "tables"}-${S.L}`);
+}
+const setLevel = L => { L = Math.max(0, Math.min(5, L)); if (L !== S.L){ S.L = L; render(); } };
+
+$("src").textContent = `Источник: ${D.source}. Требования разобраны и сгруппированы ИИ, черновик для обсуждения.`;
+$("ticks").innerHTML = D.levels.map((l,i)=>`<button data-l="${i}"><b>${l.count}</b>${l.name}</button>`).join("");
+$("ticks").onclick = e => { const b = e.target.closest("button"); if (b) setLevel(+b.dataset.l); };
 $("lv").oninput = e => setLevel(+e.target.value);
+$("mode").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== S.m){ S.m = b.dataset.m; render(); } };
 document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && S.sel) return select(null);
+  const c = e.target.closest(".card.x");
+  if (c && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); c.classList.toggle("open"); }
   if (e.target.tagName === "INPUT") return;
-  if (e.key === "ArrowRight" || e.key === "+") setLevel(cur+1);
-  if (e.key === "ArrowLeft" || e.key === "-") setLevel(cur-1);
+  if (e.key === "ArrowRight") setLevel(S.L+1);
+  if (e.key === "ArrowLeft") setLevel(S.L-1);
 });
-$("board").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) c.classList.toggle("open"); });
-const tip = $("tip");
+$("board").onclick = e => { const c = e.target.closest(".card.x"); if (c) c.classList.toggle("open"); };
+
+const gr = $("graph"); let drag = null;
+gr.addEventListener("wheel", e => { if (e.target.closest("#panel")) return; e.preventDefault(); const b = gr.getBoundingClientRect(); zoom(Math.exp(-e.deltaY*.0015), e.clientX-b.left, e.clientY-b.top); }, {passive:false});
+gr.addEventListener("pointerdown", e => { if (e.button || e.target.closest("#panel,.zoom")) return; drag = {x:e.clientX, y:e.clientY, tx:T.x, ty:T.y, moved:false, node:e.target.closest(".node")}; });
+addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX-drag.x, dy = e.clientY-drag.y; if (Math.hypot(dx,dy) > 4){ drag.moved = true; gr.classList.add("drag"); } if (drag.moved){ T.x = drag.tx+dx; T.y = drag.ty+dy; apply(); } });
+addEventListener("pointerup", () => { if (!drag) return; gr.classList.remove("drag"); if (!drag.moved) select(drag.node && drag.node.dataset.k !== S.sel ? drag.node.dataset.k : null); drag = null; });
+addEventListener("pointercancel", () => { drag = null; gr.classList.remove("drag"); });
+gr.addEventListener("mouseover", e => { if (S.sel || drag) return; const n = e.target.closest(".node"); focusOn(n ? n.dataset.k : null); });
+gr.addEventListener("click", e => {
+  if (e.target.closest("#panel .x")) return select(null);
+  const z = e.target.closest("[data-z]"); if (!z) return;
+  const b = gr.getBoundingClientRect(); +z.dataset.z ? zoom(+z.dataset.z, b.width/2, b.height/2) : fit();
+});
+addEventListener("resize", () => { if (S.m === "g") drawGraph(S.L); });
 document.addEventListener("mousemove", e => {
-  const t = e.target.closest("[data-tip]");
-  if (!t){ tip.style.display="none"; return; }
-  tip.textContent = t.dataset.tip; tip.style.display="block";
-  const x = Math.min(e.clientX+14, innerWidth-380); tip.style.left = x+"px"; tip.style.top = (e.clientY+16)+"px";
+  const t = e.target.closest && e.target.closest("[data-tip]"), tip = $("tip"); tip.hidden = !t || !!drag; if (tip.hidden) return;
+  tip.textContent = t.dataset.tip;
+  tip.style.left = Math.max(4, Math.min(e.clientX+14, innerWidth-tip.offsetWidth-8))+"px";
+  tip.style.top = (e.clientY+18+tip.offsetHeight > innerHeight ? e.clientY-tip.offsetHeight-10 : e.clientY+18)+"px";
 });
-
-const noOld = D.reqs.filter(r=>!r.old.length).length;
-$("foot").innerHTML = `Как читать. Ползунок задаёт, насколько крупно склеиваются требования в одну проверку: слева каждое требование проверяется отдельно, справа всё сведено к пяти этапам приёмки, меньше которых делить нельзя (отказ на одном этапе не должен прятаться внутри другого). Колонки — эти пять этапов, цвет карточки по ним. Подпись карточки меняется вместе с уровнем, серая строка над ней показывает, куда карточка входит на верхних уровнях. Щелчок по карточке раскрывает тексты требований. Плашки снизу — проверки текущего деления, в карточках которых указан этот пункт; ${noOld} ${plural(noOld,"требование","требования","требований")} из ${D.reqs.length} в текущем делении не упомянуты. Стрелки ← → тоже переключают уровень.`;
-
-setLevel(2);
+const nNew = D.reqs.filter(r=>r.new).length;
+$("foot").innerHTML = `<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку. Два входных барьера стоят отдельно на любом уровне: если контейнер или файл IFC не открылся, остальное проверять нечего.</p>
+<p>Плашка IFC-NN стоит один раз, в той карточке, куда текущая проверка попадает по сути. ${nNew} из ${D.reqs.length} требований в текущих карточках не упомянуты, они отмечены красным пунктиром.</p>
+<p>Щелчок по карточке раскрывает тексты требований. Стрелки ← → переключают уровень.</p>`;
+const h = location.hash.match(/^#(graph|tables)-([0-5])$/); if (h){ S.m = h[1] === "graph" ? "g" : "t"; S.L = +h[2]; }
+render();
 </script>
 </body>
 </html>
