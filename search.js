@@ -1,0 +1,147 @@
+// Поиск в шапке: только по открытому модулю, в любом его виде. Щелчок по находке показывает её в том виде, который сейчас на экране.
+(() => {
+  const header = document.querySelector("header"), body = document.body;
+  const LIMIT = 40;
+  const clean = s => String(s).toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
+  const words = q => clean(q).split(" ").filter(Boolean);
+  const all = (text, ws) => { const t = clean(text); return ws.every(w => t.includes(w)); };
+
+  const css = document.createElement("style");
+  css.textContent = `
+  #find{position:absolute;left:16px;top:50%;transform:translateY(-50%);z-index:6}
+  body:not(.fmode) #find{left:28px;opacity:0;transition:opacity .18s}
+  body:not(.fmode)>header:hover #find,body:not(.fmode) #find:focus-within,body:not(.fmode) #find.used{opacity:1}
+  @media (hover:none){body:not(.fmode) #find{opacity:1}}
+  body.fnarrow #find{top:14px;transform:none}
+  body[data-mod=other] #find{display:none}
+  #findBox{display:flex;align-items:center;gap:6px;width:160px;height:29px;padding:0 8px;border:1px solid #cfd3dc;border-radius:8px;background:#fff;color:var(--muted);transition:width .15s;cursor:text}
+  #find:focus-within #findBox{width:260px;border-color:var(--mc)}
+  #findBox svg{flex:none}
+  #findIn{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:13px;color:var(--ink)}
+  #findX{flex:none;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:none;color:#a7aebc;font-size:15px;line-height:14px;cursor:pointer}
+  #findX:hover{background:#eef0f4;color:var(--ink)}
+  #find:not(.has) #findX{visibility:hidden}
+  #findList{position:fixed;z-index:30;width:420px;max-width:calc(100vw - 32px);max-height:min(560px,70vh);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.18);padding:4px}
+  #findList .hd{font-size:11.5px;color:var(--muted);padding:5px 9px}
+  #findList button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:7px;padding:6px 9px;cursor:pointer}
+  #findList button.cur,#findList button:hover{background:#f0f2f7}
+  #findList b{display:block;font-size:13px;font-weight:600}
+  #findList small{display:block;font-size:11.5px;color:var(--muted)}
+  #findList span{display:block;font-size:12px;line-height:1.35;margin-top:1px}
+  mark{background:#ffe58a;color:inherit;border-radius:2px}
+  .card.found,.node.found,.gn.found,.frow.found,.ffl.found{outline:3px solid var(--mc);outline-offset:2px;border-radius:6px}
+  .mx tr.found td{background:#ffefb8!important}
+  .list li.hitli,#fpanel .dep.hitli{background:#fff2c4}
+  `;
+  document.head.append(css);
+  header.insertAdjacentHTML("beforeend", `<div id="find"><label id="findBox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="findIn" type="text" placeholder="Поиск" autocomplete="off" spellcheck="false" aria-label="Поиск по открытому модулю"><button type="button" id="findX" aria-label="Стереть запрос" title="Стереть">×</button></label></div>`);
+  body.insertAdjacentHTML("beforeend", `<div id="findList" hidden></div>`);
+  const input = $("findIn"), list = $("findList");
+  let found = [], cur = 0;
+
+  // подсветка найденных слов в уже экранированной строке
+  function hl(text, ws){
+    const low = String(text).toLowerCase().replace(/ё/g, "е"), cut = [];
+    ws.forEach(w => { for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) cut.push([i, i + w.length]); });
+    cut.sort((a,b) => a[0] - b[0]);
+    let out = "", at = 0;
+    cut.forEach(([a,b]) => { if (b <= at) return; out += esc(text.slice(at, Math.max(a, at))) + `<mark>${esc(text.slice(Math.max(a, at), b))}</mark>`; at = b; });
+    return out + esc(text.slice(at));
+  }
+  // кусок длинного текста вокруг первого найденного слова
+  function snip(text, ws){
+    const low = String(text).toLowerCase().replace(/ё/g, "е"), i = Math.max(0, Math.min(...ws.map(w => low.indexOf(w)).filter(x => x >= 0), text.length));
+    const a = i === text.length ? 0 : Math.max(0, i - 50), b = Math.min(text.length, a + 150);
+    return (a ? "…" : "") + text.slice(a, b) + (b < text.length ? "…" : "");
+  }
+
+  /* ---------- модули с проверками: IFC-чекер, ФЛК ---------- */
+  const level = () => S.m === "g" ? Math.max(2, S.L) : S.L;
+  function checks(ws){
+    const L = level(), out = [];
+    for (const g of groupsAt(L).values()){
+      const G = D.groups[g.key], first = g.reqs[0];
+      const name = L === 0 || !G ? lab(first) : G.name, head = L === 0 ? "" : `${name} ${G.why || ""}`;
+      const hits = g.reqs.filter(r => all(`${head} ${pathOf(r, L, name)} ${D.groups[r.lv[2]].name} ${lab(r)} ${r.text} ${r.ifc.join(" ")}`, ws));
+      const byName = !!head && all(head, ws);
+      if (!hits.length && !byName) continue;
+      const inText = hits.find(r => ws.some(w => clean(`${lab(r)} ${r.text} ${r.ifc.join(" ")}`).includes(w)));
+      const line = inText ? `${lab(inText)} ${snip(inText.text, ws)}${inText.ifc.length ? ` (${inText.ifc.join(", ")})` : ""}` : (G && G.why) || "";
+      out.push({rank: byName ? 0 : 1, title: name, sub: `${D.groups[g.st].name} · ${nReq(g.reqs.length)}`, line, go: () => showCheck(g.key, ws)});
+    }
+    return out.sort((a,b) => a.rank - b.rank);
+  }
+  const mine = (els, ws) => els.forEach(e => e.classList.toggle("hitli", all(e.textContent, ws)));
+  function showCheck(key, ws){
+    const sel = `[data-k="${CSS.escape(key)}"]`;
+    if (S.m === "t"){
+      const c = $("board").querySelector(".card" + sel); if (!c) return;
+      if (c.classList.contains("x")) c.classList.add("open");
+      c.classList.add("found"); mine(c.querySelectorAll(".list li"), ws);
+      (c.querySelector(".hitli") || c).scrollIntoView({block:"center", inline:"nearest"});   // крупная карточка: к самой найденной строке
+      return;
+    }
+    const n = $("world").querySelector(".node" + sel); if (!n) return;
+    const b = gr.getBoundingClientRect(), k = Math.max(T.k, .9), free = Math.max(300, b.width - 340);   // справа откроется панель
+    T = {k, x: free/2 - (n.offsetLeft + n.offsetWidth/2)*k, y: b.height/2 - (n.offsetTop + n.offsetHeight/2)*k}; own = true; apply();
+    select(key); n.classList.add("found"); mine($("panel").querySelectorAll(".list li"), ws);
+  }
+
+  /* ---------- заявка: поля выбранного вида ---------- */
+  function fields(ws){
+    const F = window.REGROUP_FORM, V = window.FORM_VIEW, type = V.type();
+    const condById = new Map(F.conds.map(c => [c.id, c])), blockById = new Map(F.blocks.map(b => [b.id, b]));
+    const hits = F.fields.filter(f => all(`${f.name} ${f.key} ${blockById.get(f.block).name} ${f.cond.map(c => condById.get(c).label).join(" ")} ${f.format || ""}`, ws));
+    const item = (f, other) => {
+      const b = blockById.get(f.block), types = F.types.filter(t => f.t[t.id]).map(t => t.id);
+      const conds = f.cond.map(c => condById.get(c)).filter(c => c.types.includes(type)).map(c => c.label);
+      return {rank: all(f.name, ws) ? 0 : 1, title: f.name, sub: `Шаг ${b.step} · ${b.name}`, line: other ? `есть в видах: ${types.join(", ")}` : conds.length ? "если " + conds.join("; ") : "", go: () => V.reveal(f.id, ws)};
+    };
+    const here = hits.filter(f => f.t[type]);
+    const out = (here.length ? here.map(f => item(f, false)) : hits.map(f => item(f, true))).sort((a,b) => a.rank - b.rank);
+    out.note = !here.length && hits.length ? `В виде ${type} такого нет. Есть в других видах:` : "";
+    return out;
+  }
+
+  /* ---------- список ---------- */
+  const place = () => { const r = $("findBox").getBoundingClientRect(); list.style.left = r.left + "px"; list.style.top = r.bottom + 6 + "px"; };
+  const close = () => list.hidden = true;
+  function mark(i){
+    cur = Math.max(0, Math.min(found.length - 1, i));
+    list.querySelectorAll("button").forEach((b, j) => b.classList.toggle("cur", j === cur));
+    list.querySelectorAll("button")[cur]?.scrollIntoView({block:"nearest"});
+  }
+  function run(){
+    $("find").classList.toggle("has", !!input.value);
+    const ws = words(input.value);
+    $("find").classList.toggle("used", !!ws.length);
+    if (!ws.length || input.value.trim().length < 2) return close();
+    found = body.classList.contains("fmode") ? fields(ws) : checks(ws);
+    const head = found.note || (found.length ? `Найдено: ${found.length}${found.length > LIMIT ? `, показаны первые ${LIMIT}` : ""}` : "Ничего не найдено");
+    list.innerHTML = `<div class="hd">${esc(head)}</div>` + found.slice(0, LIMIT).map((x, i) => `<button type="button" data-i="${i}"><b>${hl(x.title, ws)}</b><small>${esc(x.sub)}</small>${x.line ? `<span>${hl(x.line, ws)}</span>` : ""}</button>`).join("");
+    list.hidden = false; place(); list.scrollTop = 0; mark(0);
+  }
+  const unfind = () => { document.querySelectorAll(".found").forEach(e => e.classList.remove("found")); document.querySelectorAll(".hitli").forEach(e => e.classList.remove("hitli")); };
+  function open(i){
+    const x = found[i]; if (!x) return;
+    close(); unfind(); x.go();
+    input.blur();
+  }
+  const reset = () => { input.value = ""; $("find").classList.remove("used", "has"); close(); unfind(); };
+  $("findX").addEventListener("mousedown", e => e.preventDefault());   // курсор остаётся в строке
+  $("findX").addEventListener("click", () => { reset(); input.focus(); });
+  input.addEventListener("input", () => { unfind(); run(); });
+  input.addEventListener("focus", run);
+  input.addEventListener("keydown", e => {
+    e.stopPropagation();                                   // стрелки и Esc не должны двигать уровень и виды
+    if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); if (list.hidden) run(); else mark(cur + (e.key === "ArrowDown" ? 1 : -1)); }
+    else if (e.key === "Enter"){ e.preventDefault(); if (!list.hidden) open(cur); }
+    else if (e.key === "Escape"){ if (!list.hidden) close(); else { reset(); input.blur(); } }
+  });
+  list.addEventListener("click", e => { const b = e.target.closest("button"); if (b) open(+b.dataset.i); });
+  document.addEventListener("pointerdown", e => { if (!e.target.closest("#find, #findList")) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){ e.preventDefault(); input.focus(); input.select(); } });
+  addEventListener("resize", close);
+  // другой модуль: прежний запрос к нему не относится
+  addEventListener("modulechange", reset);
+})();

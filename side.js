@@ -94,6 +94,7 @@
     const part = PARTS.find(q => q[0] === id);
     const form = id === "app" && !!window.REGROUP_FORM, off = !window.MODS[id] && !form;
     body.dataset.mod = form ? "form" : off ? "other" : "ready";
+    if (!form) body.classList.remove("fmode");   // экран заявки уходит до отрисовки: в скрытой области граф не разложить
     stub.hidden = !off;
     if (off) stub.querySelector("h2").textContent = part ? `Транспорт (СТО): ${part[2]}` : N.find(n => n[0] === id)[5].join(" ");
     // шапка окрашивается в цвет выбранного модуля

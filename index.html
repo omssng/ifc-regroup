@@ -282,9 +282,9 @@ function pathOf(r, L, skip){
 /* ---------- таблички ---------- */
 function card(g, L){
   const c = color(g.st), r = g.reqs[0];
-  if (L === 0) return `<div class="card f" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}<div class="path">${esc(lab(r))} · ${esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500">${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
+  if (L === 0) return `<div class="card f" data-k="${esc(g.key)}" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}<div class="path">${esc(lab(r))} · ${esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500">${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
   const G = D.groups[g.key], p = pathOf(r, L, G.name);
-  return `<div class="card x f" role="button" tabindex="0" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}
+  return `<div class="card x f" data-k="${esc(g.key)}" role="button" tabindex="0" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}
     ${p?`<div class="path" title="${esc(p)}">${esc(p)}</div>`:""}<div class="nm">${esc(G.name)}</div>
     ${G.why?`<div class="why">${esc(G.why)}</div>`:""}<div class="meta">${KIND[G.kind]} · ${nReq(g.reqs.length)}</div>
     ${chips(g.reqs)}${olds(g.reqs)}${list(g.reqs)}</div>`;
@@ -341,7 +341,7 @@ function drawGraph(L){
     return {P, heads, W:x-GX, H:H+TOP};
   };
   let best = null;
-  for (let cap = Math.max(...h.values()); cap < 9000; cap *= 1.12){
+  for (let cap = Math.max(40, ...h.values()); cap < 9000; cap *= 1.12){
     const q = lay(cap), k = Math.min(box.width/q.W, box.height/q.H);
     if (!best || k > best.k) best = {...q, k};
   }
@@ -567,6 +567,7 @@ addEventListener("modulechange", e => {
   ticks(); render(); $("tables").scrollTop = 0;
 });
 </script>
-<script src="side.js?v=3999cd26"></script>
+<script src="side.js?v=191dcf26"></script>
+<script src="search.js?v=8b5d8980"></script>
 </body>
 </html>
