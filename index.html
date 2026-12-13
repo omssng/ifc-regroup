@@ -9,7 +9,7 @@
 :root{
   --mc:#0e8fb8;   /* цвет выбранного модуля, меняет side.js */
   --canvas:#f2f2f3; --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#5f677a; --line:#dde1e8; --accent:#0d5bd7;
-  --s0:#3b6fb6; --s1:#24806f; --s2:#a8641b; --s3:#8a5bb5; --s4:#c2475c;
+  --s0:#3b6fb6; --s1:#24806f; --s2:#a8641b; --s3:#8a5bb5; --s4:#c2475c; --s5:#4a6a8a; --s6:#8a6d3b;
   --k-gate:#b23b3b; --k-logic:#d9821a; --k-scope:#3d7fd6; --k-data:#7d8798; --k-rule:#8b5fd1; --k-back:#e0218a;
 }
 *{box-sizing:border-box}
@@ -38,8 +38,11 @@ header:hover #lv,header:has(:focus-visible) #lv{--track:color-mix(in srgb,var(--
 /* отпустили: застывает, как желе */
 #blob.settle{animation:jelly .5s ease-out}
 @keyframes jelly{0%{transform:scale(1.35,.72)}30%{transform:scale(.82,1.18)}55%{transform:scale(1.12,.9)}78%{transform:scale(.96,1.04)}100%{transform:scale(1)}}
+/* вздрагивает, когда мышь пересекает границу шапки: то же желе, амплитуда в 2,5 раза меньше */
+#blob.nudge{animation:nudge .45s ease-out}
+@keyframes nudge{0%{transform:scale(1)}18%{transform:scale(1.14,.89)}42%{transform:scale(.93,1.07)}64%{transform:scale(1.05,.96)}82%{transform:scale(.98,1.02)}100%{transform:scale(1)}}
 body[data-mod=other] #blob,body.fmode #blob{display:none}
-@media (prefers-reduced-motion:reduce){#blob,#blob.held,#blob.settle{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){#blob,#blob.held,#blob.settle,#blob.nudge{animation:none;transition:none}}
 @media (hover:none){#lv{--track:color-mix(in srgb,var(--mc) 55%,#fff)}}
 .ticks{display:grid;grid-template-columns:repeat(6,1fr)}
 .ticks button{border:0;background:none;padding:0;font-size:11px;line-height:1.25;color:var(--muted);cursor:pointer}
@@ -71,11 +74,9 @@ header:has(:focus-visible) .ticks button,header:has(:focus-visible) #mode{opacit
 #dockRow label{display:flex;align-items:center;gap:7px;min-height:20px;cursor:pointer;white-space:nowrap}
 #dockRow h4 label{min-height:0}
 #dockRow input{margin:0;accent-color:var(--accent);cursor:pointer}
-#dockRow input[type=color]{-webkit-appearance:none;appearance:none;width:13px;height:13px;padding:0;margin:0;border:1px solid var(--line);border-radius:3px;background:none;cursor:pointer;flex:none}
-#dockRow input[type=color]::-webkit-color-swatch-wrapper{padding:0}
-#dockRow input[type=color]::-webkit-color-swatch{border:0;border-radius:2px}
-#dockRow input[type=color]::-moz-color-swatch{border:0;border-radius:2px}
-#dockRow .fl{display:grid;grid-template-columns:auto auto;grid-template-rows:repeat(4,auto);grid-auto-flow:column;column-gap:18px}
+#dockRow .sub{margin-top:10px}
+#dockIn>.sub{margin-top:0}
+#dockRow .fl.two{display:grid;grid-template-columns:auto auto;grid-template-rows:repeat(var(--rows),auto);grid-auto-flow:column;column-gap:18px}
 #dockRow .sw{width:11px;height:11px;border-radius:3px;flex:none}
 #dockRow .ln{width:22px;height:0;border-top:2px solid;flex:none}
 
@@ -147,7 +148,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 
 /* таблички */
 #tables{flex:1;overflow:auto;padding:32px 16px calc(40px + var(--dock,0px))}
-.lanes{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:12px;align-items:start}
+.lanes{display:grid;grid-template-columns:repeat(var(--n,5),minmax(var(--w,180px),1fr));gap:12px;align-items:start;max-width:calc(var(--n,5) * 360px);margin:0 auto}
 .lane{min-width:0}
 .lane h2{font-size:13px;margin:0 0 3px;padding:6px 10px;border-radius:8px;color:#fff;background:var(--c)}
 .lw{font-size:11.5px;color:var(--muted);margin:0 2px 8px}
@@ -230,6 +231,8 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 <div id="tip" hidden></div>
 <script src="data.js?v=82e588ff"></script>
 <script src="data-flk.js?v=bc90ac5b"></script>
+<script src="data-npm.js?v=57b826cf"></script>
+<script src="data-obl.js?v=fc298eb0"></script>
 <script>
 // модули, у которых есть разложенные проверки; подписи, зависящие от модуля, лежат в ui
 const IFC_UI = {
@@ -241,13 +244,14 @@ const IFC_UI = {
   chips:["4.3.1.1","4.8.2","4.6.5","6.2.2"], chipNames:["обязательное","рекомендация","допущение","по файлам не проверить"],
   repName:"IFC на отчёт",
 };
-const MODS = window.MODS = {m241: window.REGROUP, m11: window.REGROUP_FLK};
+const MODS = window.MODS = {m241: window.REGROUP, m11: window.REGROUP_FLK, m242: window.REGROUP_NPM, m23: window.REGROUP_OBL};
+const PREFIX = {m241:"", m11:"flk-", m242:"npm-", m23:"obl-"};   // начало адреса у каждого модуля
 IFC_UI.about = `<p>Источник: ${MODS.m241.source}. Требования разобраны и сгруппированы ИИ, черновик для обсуждения.</p>
 <p>${MODS.m241.reqs.filter(r=>r.new).length} из ${MODS.m241.reqs.length} требований в текущих карточках не упомянуты. «Контейнер TRM» и «Открытие IFC-файла» ни с чем не склеиваются.</p>`;
 MODS.m241.ui = IFC_UI;
-const HASH = location.hash.match(/^#(flk-)?(graph|tables)-([0-5])$/);
+const HASH = location.hash.match(/^#(flk-|npm-|obl-)?(graph|tables)-([0-5])$/);
 window.FIRST_HASH = location.hash;
-window.REGROUP_MODULE = location.hash.startsWith("#flk-") ? "m11" : "m241";
+window.REGROUP_MODULE = Object.keys(PREFIX).find(k => PREFIX[k] && location.hash.startsWith("#" + PREFIX[k])) || "m241";
 let D = MODS[window.REGROUP_MODULE], modId = window.REGROUP_MODULE;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -267,7 +271,6 @@ const aboutText = () => D.ui.about + `<p>Ползунок задаёт, наск
 const filesOf = rs => Object.keys(D.ui.files).filter(f => rs.some(r => r.files.includes(f)));
 const pill = f => `<i class="pill" style="--c:${D.ui.files[f][1]}">${f}</i>`;
 const pills = (rs, cls) => { const f = filesOf(rs); return `<div class="${cls}" data-tip="${esc("Нужны: " + f.map(x=>D.ui.files[x][0]).join(", "))}">${f.map(pill).join("")}</div>`; };
-let BG = "#f2f2f3";   // цвет фона, меняется в подвале до перезагрузки страницы
 const S = {L:2, m:"t", sel:null, show:{files:true, ifc:true, none:true}};
 try { Object.assign(S.show, JSON.parse(localStorage.getItem("regroup-show") || "{}")); } catch (e) {}
 
@@ -306,7 +309,7 @@ function card(g, L){
 function drawTables(L){
   const before = new Map([...document.querySelectorAll("#board .chip")].map(e=>[e.dataset.id, e.getBoundingClientRect()]));
   const gs = [...groupsAt(L).values()], of = s => gs.filter(g=>g.st===s);
-  $("board").innerHTML = `<div class="lanes">${D.stages.map(s=>{ const l = of(s); return `<section class="lane"><h2 style="--c:${color(s)}">${esc(D.groups[s].name)}</h2>
+  $("board").innerHTML = `<div class="lanes" style="--n:${D.stages.length};--w:${D.stages.length > 5 ? 136 : 180}px">${D.stages.map(s=>{ const l = of(s); return `<section class="lane"><h2 style="--c:${color(s)}">${esc(D.groups[s].name)}</h2>
     <div class="lw">${nCheck(l.length)} · ${nReq(l.reduce((a,g)=>a+g.reqs.length,0))}</div>${l.map(g=>card(g,L)).join("")}</section>`; }).join("")}</div>`;
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   document.querySelectorAll("#board .chip").forEach(e=>{
@@ -454,9 +457,8 @@ function legend(){
     (S.m === "t"
       ? col("Требования", ["","rec","dop","out"].map((c,i) => li(chip(c, D.ui.chips[i]), D.ui.chipNames[i])).join(""))
       : col("Связи", Object.entries(EDGE).map(([k,v])=>li(line(k), `${v[0]}: ${v[1]}`)).join("") + li(line("back",1), "взаимная зависимость: блоки нужны друг другу"))) +
-    col("Показывать на карточках", box("ifc", `<i class="old">${D.ui.refExample}</i>${D.ui.refTitle}`) + box("none", `<i class="old none">${D.ui.noneExample}</i>${D.ui.noneTitle}`)) +
-    col("Фон", `<label><input type="color" id="bgPick" value="${BG}" title="Цвет фона"></label>`) +
-    col(box("files","какие файлы нужны"), `<div class="fl">${Object.entries(D.ui.files).map(([k,v])=>li(pill(k), v[0])).join("")}</div>`) +
+    `<div class="both"><h4>Показывать на карточках</h4>${box("ifc", `<i class="old">${D.ui.refExample}</i>${D.ui.refTitle}`) + box("none", `<i class="old none">${D.ui.noneExample}</i>${D.ui.noneTitle}`)}` +
+      `<div class="sub"><h4>${box("files","какие файлы нужны")}</h4><div class="fl">${Object.entries(D.ui.files).map(([k,v])=>li(pill(k), v[0])).join("")}</div></div></div>` +
     `<div class="txt"><h4>${D.ui.title}</h4>${aboutText()}</div></div>`;
 }
 function bodyClass(){ const c = document.body.classList; c.toggle("t", S.m === "t"); c.toggle("g", S.m === "g"); Object.keys(S.show).forEach(k=>c.toggle("no-"+k, !S.show[k])); }
@@ -469,7 +471,7 @@ function render(){
   $("ticks").querySelectorAll("button").forEach((b,i)=>b.classList.toggle("on", i === S.L));
   legend(); dockSize();
   S.m === "t" ? drawTables(S.L) : drawGraph(S.L);
-  history.replaceState(null, "", `#${modId === "m11" ? "flk-" : ""}${S.m === "g" ? "graph" : "tables"}-${S.L}`);
+  history.replaceState(null, "", `#${PREFIX[modId]}${S.m === "g" ? "graph" : "tables"}-${S.L}`);
 }
 const setLevel = L => { L = Math.max(0, Math.min(5, L)); if (L !== S.L){ S.L = L; render(); } };
 
@@ -482,13 +484,15 @@ $("ticks").onclick = e => { const b = e.target.closest("button"); if (b && +b.da
 const magnet = v => { const n = Math.round(v), d = v - n; return n + Math.sign(d) * .5 * Math.pow(Math.abs(d) * 2, 2.2); };
 let held = false, calm;
 function placeBlob(){ const lv = $("lv"); $("blob").style.left = lv.offsetLeft + 8 + lv.value / 5 * (lv.offsetWidth - 16) + "px"; }
-function jelly(){ const b = $("blob"); b.classList.remove("settle"); void b.offsetWidth; b.classList.add("settle"); }
-function grab(){ held = true; $("blob").classList.remove("settle"); $("blob").classList.add("held"); }
+function play(cls){ const b = $("blob"); b.classList.remove("settle", "nudge"); void b.offsetWidth; b.classList.add(cls); }
+function jelly(){ play("settle"); }
+function grab(){ held = true; $("blob").classList.remove("settle", "nudge"); $("blob").classList.add("held"); }
 function release(){
   if (!held) return; held = false; clearTimeout(calm);
   $("blob").classList.remove("held"); $("blob").style.removeProperty("--sx");
   $("lv").value = S.L; placeBlob(); jelly();
 }
+for (const ev of ["mouseenter", "mouseleave"]) document.querySelector("body > header").addEventListener(ev, () => { if (!held) play("nudge"); });
 $("lv").addEventListener("pointerdown", grab);
 addEventListener("pointerup", release); addEventListener("pointercancel", release);
 $("lv").oninput = e => {
@@ -513,9 +517,6 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft") setLevel(S.L-1);
 });
 $("dockBtn").onclick = () => { const row = $("dockRow"); row.hidden = !row.hidden; $("dockBtn").setAttribute("aria-expanded", !row.hidden); dockSize(); };
-$("dockRow").addEventListener("input", e => {
-  if (e.target.id === "bgPick") { BG = e.target.value; document.documentElement.style.setProperty("--canvas", BG); }
-});
 $("dockRow").onchange = e => {
   const k = e.target.dataset.show; if (!k) return;
   S.show[k] = e.target.checked; bodyClass();
@@ -524,10 +525,22 @@ $("dockRow").onchange = e => {
   if (S.m === "g"){ const t = {...T}, moved = own, sel = S.sel; drawGraph(S.L); if (moved){ T = t; own = true; apply(); } if (sel) select(sel); }   // высота карточек изменилась
 };
 const DOCK_MIN = .6;   // меньше подвал не уменьшается, дальше края обрезаются поровну
+// «Показывать на карточках» и «какие файлы нужны» стоят одной колонкой, пока она не выше соседних. Иначе расходятся на две,
+// а если и список файлов один не помещается, он делится пополам
+function packDock(row){
+  const both = row.querySelector(".both"); if (!both) return;
+  const sub = row.querySelector(".sub"), fl = sub.querySelector(".fl");
+  fl.classList.remove("two"); both.append(sub);
+  const limit = Math.max(...[...row.children].filter(c => c !== both).map(c => c.offsetHeight));
+  if (both.offsetHeight <= limit) return;
+  both.after(sub);
+  if (sub.offsetHeight > limit){ fl.style.setProperty("--rows", Math.ceil(fl.children.length / 2)); fl.classList.add("two"); }
+}
 function fitDock(){
   const box = $("dockRow"), row = $("dockIn");
   if (!row || !box.clientWidth) return;
   row.style.zoom = 1;
+  packDock(row);
   row.style.zoom = Math.max(DOCK_MIN, Math.min(1, (box.clientWidth-32) / row.getBoundingClientRect().width));
 }
 // шапка: главный в ней центр (уровни или виды заявки), он не сжимается. Поиск и переключатель видов держатся у своих краёв,
@@ -608,7 +621,7 @@ addEventListener("modulechange", e => {
 });
 </script>
 <script src="data-form.js?v=5cd40fe0"></script>
-<script src="side.js?v=13de7fe0"></script>
+<script src="side.js?v=ee1824e5"></script>
 <script src="form.js?v=609a313d"></script>
 <script src="search.js?v=e6b9e886"></script>
 </body>
