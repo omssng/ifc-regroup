@@ -132,7 +132,7 @@ body.side-closed{--side:46px}
 .sn .part.on text.sub{fill:#fff;font-weight:600}
 .sn line{stroke:var(--c);stroke-dasharray:3 3;opacity:.7}
 .sn.go{cursor:pointer;outline:none}
-.sn.go:hover>rect,.sn.go:focus-visible>rect{fill:color-mix(in srgb,var(--c) 18%,#fff)}
+.sn.go:not(.on):hover>rect,.sn.go:not(.on):focus-visible>rect{fill:color-mix(in srgb,var(--c) 18%,#fff)}
 .sn.on>rect{fill:var(--c);stroke-width:2}
 .sn.on text{fill:#fff}
 .sn.on line{stroke:#fff}
@@ -607,7 +607,9 @@ addEventListener("modulechange", e => {
   ticks(); render(); $("tables").scrollTop = 0;
 });
 </script>
-<script src="side.js?v=191dcf26"></script>
+<script src="data-form.js?v=5cd40fe0"></script>
+<script src="side.js?v=13de7fe0"></script>
+<script src="form.js?v=609a313d"></script>
 <script src="search.js?v=e6b9e886"></script>
 </body>
 </html>
