@@ -42,7 +42,6 @@ header:hover #lv,header:has(:focus-visible) #lv{--track:color-mix(in srgb,var(--
 #blob.nudge{animation:nudge .45s ease-out}
 @keyframes nudge{0%{transform:scale(1)}18%{transform:scale(1.14,.89)}42%{transform:scale(.93,1.07)}64%{transform:scale(1.05,.96)}82%{transform:scale(.98,1.02)}100%{transform:scale(1)}}
 body[data-mod=other] #blob,body.fmode #blob{display:none}
-@media (prefers-reduced-motion:reduce){#blob,#blob.held,#blob.settle,#blob.nudge{animation:none;transition:none}}
 @media (hover:none){#lv{--track:color-mix(in srgb,var(--mc) 55%,#fff)}}
 .ticks{display:grid;grid-template-columns:repeat(6,1fr)}
 .ticks button{border:0;background:none;padding:0;font-size:11px;line-height:1.25;color:var(--muted);cursor:pointer}
@@ -231,7 +230,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 <div id="tip" hidden></div>
 <script src="data.js?v=82e588ff"></script>
 <script src="data-flk.js?v=bc90ac5b"></script>
-<script src="data-npm.js?v=57b826cf"></script>
+<script src="data-npm.js?v=fd85aab7"></script>
 <script src="data-obl.js?v=fc298eb0"></script>
 <script>
 // модули, у которых есть разложенные проверки; подписи, зависящие от модуля, лежат в ui
@@ -311,7 +310,6 @@ function drawTables(L){
   const gs = [...groupsAt(L).values()], of = s => gs.filter(g=>g.st===s);
   $("board").innerHTML = `<div class="lanes" style="--n:${D.stages.length};--w:${D.stages.length > 5 ? 136 : 180}px">${D.stages.map(s=>{ const l = of(s); return `<section class="lane"><h2 style="--c:${color(s)}">${esc(D.groups[s].name)}</h2>
     <div class="lw">${nCheck(l.length)} · ${nReq(l.reduce((a,g)=>a+g.reqs.length,0))}</div>${l.map(g=>card(g,L)).join("")}</section>`; }).join("")}</div>`;
-  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   document.querySelectorAll("#board .chip").forEach(e=>{
     const b = before.get(e.dataset.id); if (!b) return;
     const a = e.getBoundingClientRect(), dx = b.left-a.left, dy = b.top-a.top;
