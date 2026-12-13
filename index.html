@@ -232,7 +232,8 @@ IFC_UI.about = `<p>Источник: ${MODS.m241.source}. Требования �
 <p>${MODS.m241.reqs.filter(r=>r.new).length} из ${MODS.m241.reqs.length} требований в текущих карточках не упомянуты. «Контейнер TRM» и «Открытие IFC-файла» ни с чем не склеиваются.</p>`;
 MODS.m241.ui = IFC_UI;
 const HASH = location.hash.match(/^#(flk-)?(graph|tables)-([0-5])$/);
-window.REGROUP_MODULE = HASH && HASH[1] ? "m11" : "m241";
+window.FIRST_HASH = location.hash;
+window.REGROUP_MODULE = location.hash.startsWith("#flk-") ? "m11" : "m241";
 let D = MODS[window.REGROUP_MODULE], modId = window.REGROUP_MODULE;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -466,6 +467,7 @@ $("ticks").onclick = e => { const b = e.target.closest("button"); if (b) setLeve
 $("lv").oninput = e => setLevel(+e.target.value);
 $("mode").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== S.m){ S.m = b.dataset.m; render(); } };
 document.addEventListener("keydown", e => {
+  if (document.body.classList.contains("fmode")) return;
   if (e.key === "Escape" && S.sel) return select(null);
   const c = e.target.closest(".card.x");
   if (c && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); c.classList.toggle("open"); }
@@ -565,6 +567,6 @@ addEventListener("modulechange", e => {
   ticks(); render(); $("tables").scrollTop = 0;
 });
 </script>
-<script src="side.js?v=d3660d38"></script>
+<script src="side.js?v=3999cd26"></script>
 </body>
 </html>

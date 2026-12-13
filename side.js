@@ -21,6 +21,7 @@
   ];
   const PW = 52;
   const MOD = new Set(["m11","m241","m12","m242","m21","m23"]);   // у транспорта кликаются только варианты GeoJSON и PDF
+  if (window.REGROUP_FORM) MOD.add("app");        // бланки заявки есть только локально, на публичной странице узел не нажимается
   // [откуда, куда, точки; в каждой линия идёт вертикально (или горизонтально, если третьим 1), пунктир]
   const E = [
     ["app","m11",[[164,40],[164,72]]],
@@ -85,14 +86,14 @@
   svg.innerHTML = `<defs>${marks}</defs>${edges}${nodes}`;
 
   const body = document.body, btn = document.getElementById("sideBtn"), stub = document.getElementById("stub");
-  let current = window.REGROUP_MODULE;
+  let current = window.REGROUP_FORM && (window.FIRST_HASH || "").startsWith("#app-") ? "app" : window.REGROUP_MODULE;
   function choose(id){
     current = id;
     svg.querySelectorAll(".sn").forEach(g => g.classList.toggle("on", g.dataset.id === id));
     svg.querySelectorAll(".part").forEach(g => g.classList.toggle("on", g.dataset.part === id));
     const part = PARTS.find(q => q[0] === id);
-    const off = !window.MODS[id];
-    body.dataset.mod = off ? "other" : "ready";
+    const form = id === "app" && !!window.REGROUP_FORM, off = !window.MODS[id] && !form;
+    body.dataset.mod = form ? "form" : off ? "other" : "ready";
     stub.hidden = !off;
     if (off) stub.querySelector("h2").textContent = part ? `Транспорт (СТО): ${part[2]}` : N.find(n => n[0] === id)[5].join(" ");
     // шапка окрашивается в цвет выбранного модуля
