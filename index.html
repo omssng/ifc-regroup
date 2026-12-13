@@ -17,18 +17,29 @@ html,body{height:100%}
 body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--canvas);color:var(--ink);display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
 header{display:flex;justify-content:center;align-items:flex-start;height:70px;background:var(--panel);border-bottom:1px solid var(--line);padding:16px 16px 0;flex:none;z-index:5;overflow-x:clip}
-#hbar{display:flex;align-items:center;gap:28px;width:max-content}
+#hbar{display:flex;align-items:center;gap:28px;width:max-content;flex:none;position:relative}
 .seg{display:flex;border:1px solid #cfd3dc;border-radius:8px;overflow:hidden;background:#fff;flex:none}
 .seg button{border:0;background:none;padding:4px 13px;cursor:pointer;color:var(--muted);font-size:13px}
 .seg button[aria-pressed=true]{background:#eef0f4;color:var(--ink)}
 .slider{min-width:0;width:390px;flex:none}
-/* ползунок на границе шапки и холста: линия проявляется при наведении, стрелка-«карандаш» видна всегда */
+/* ползунок на границе шапки и холста: линия проявляется при наведении, кружок виден всегда */
 #lv{position:absolute;bottom:-12.5px;height:24px;margin:0;padding:0;background:none;cursor:pointer;-webkit-appearance:none;appearance:none;--track:transparent}
 header:hover #lv,header:has(:focus-visible) #lv{--track:color-mix(in srgb,var(--mc) 55%,#fff)}
 #lv::-webkit-slider-runnable-track{height:2px;background:var(--track);transition:background .18s}
 #lv::-moz-range-track{height:2px;background:var(--track)}
-#lv::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:20px;margin-top:-9px;border:0;border-radius:3px;background:var(--mc);clip-path:polygon(0 0,100% 0,100% 58%,50% 100%,0 58%)}
-#lv::-moz-range-thumb{width:12px;height:20px;border:0;border-radius:3px;background:var(--mc);clip-path:polygon(0 0,100% 0,100% 58%,50% 100%,0 58%)}
+/* родной бегунок прозрачный, он только ловит мышь; видимый кружок (#blob) идёт за ним */
+#lv::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-7px;border:0;background:transparent}
+#lv::-moz-range-thumb{width:16px;height:16px;border:0;background:transparent}
+#blob{position:absolute;bottom:-8.5px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--mc);pointer-events:none;transition:left .22s cubic-bezier(.3,1.3,.5,1),transform .12s}
+#lv:focus-visible+#blob{box-shadow:0 0 0 3px color-mix(in srgb,var(--mc) 30%,transparent)}
+/* пока тащат, это капля: форма переливается, а от скорости вытягивается (--sx) */
+#blob.held{transition:transform .12s;transform:scale(calc(1.2 * var(--sx,1)),calc(1.2 / var(--sx,1)));animation:drop .55s ease-in-out infinite alternate}
+@keyframes drop{0%{border-radius:50%}50%{border-radius:64% 36% 47% 53% / 55% 46% 54% 45%}100%{border-radius:38% 62% 58% 42% / 45% 60% 40% 55%}}
+/* отпустили: застывает, как желе */
+#blob.settle{animation:jelly .5s ease-out}
+@keyframes jelly{0%{transform:scale(1.35,.72)}30%{transform:scale(.82,1.18)}55%{transform:scale(1.12,.9)}78%{transform:scale(.96,1.04)}100%{transform:scale(1)}}
+body[data-mod=other] #blob,body.fmode #blob{display:none}
+@media (prefers-reduced-motion:reduce){#blob,#blob.held,#blob.settle{animation:none;transition:none}}
 @media (hover:none){#lv{--track:color-mix(in srgb,var(--mc) 55%,#fff)}}
 .ticks{display:grid;grid-template-columns:repeat(6,1fr)}
 .ticks button{border:0;background:none;padding:0;font-size:11px;line-height:1.25;color:var(--muted);cursor:pointer}
@@ -92,9 +103,12 @@ body:not(.no-files) .card.f,body:not(.no-files) .node.f{min-height:calc(var(--n)
 body{--side:344px;padding-left:var(--side)}
 body.side-closed{--side:46px}
 #side{position:fixed;left:0;top:0;bottom:0;width:var(--side);z-index:10;display:flex;flex-direction:column;background:#fff;border-right:1px solid var(--line)}
-#sideHead{display:flex;align-items:center;justify-content:space-between;gap:8px;height:70px;padding:0 8px 0 16px;border-bottom:1px solid var(--line);flex:none}
-#sideHead b{font-size:14px;line-height:20px;white-space:nowrap}
-#sideBtn{display:flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;flex:none}
+#sideHead{position:relative;display:flex;align-items:center;justify-content:center;height:70px;padding:0 44px;border-bottom:1px solid var(--line);flex:none}
+/* заголовок колонки серый, пока мышь не над ней */
+#sideHead b{font-size:13px;line-height:20px;white-space:nowrap;text-transform:uppercase;letter-spacing:.07em;color:#9aa1ae;transition:color .18s}
+#side:hover #sideHead b,#side:focus-within #sideHead b{color:var(--ink)}
+@media (hover:none){#sideHead b{color:var(--ink)}}
+#sideBtn{position:absolute;right:8px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;flex:none}
 #sideBtn:hover{background:var(--bg);color:var(--ink)}
 #sideBody{flex:1;min-height:0;overflow:auto;padding:14px 9px 24px}
 #scheme{display:block;width:100%;max-width:328px;margin:0 auto;overflow:visible}
@@ -132,7 +146,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 }
 
 /* таблички */
-#tables{flex:1;overflow:auto;padding:14px 16px calc(40px + var(--dock,0px))}
+#tables{flex:1;overflow:auto;padding:32px 16px calc(40px + var(--dock,0px))}
 .lanes{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:12px;align-items:start}
 .lane{min-width:0}
 .lane h2{font-size:13px;margin:0 0 3px;padding:6px 10px;border-radius:8px;color:#fff;background:var(--c)}
@@ -189,7 +203,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 <body class="t">
 <aside id="side">
   <div id="sideHead">
-    <b>Модули проверки АГР</b>
+    <b>Модули проверок</b>
     <button type="button" id="sideBtn" aria-label="свернуть или развернуть панель модулей" aria-controls="sideBody"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
   </div>
   <div id="sideBody"><svg id="scheme" viewBox="-2 -2 332 580"></svg></div>
@@ -200,7 +214,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
       <div class="ticks" id="ticks"></div>
     </div>
   </div>
-  <input id="lv" type="range" min="0" max="5" step="1" aria-label="Порог склеивания">
+  <input id="lv" type="range" min="0" max="5" step="any" aria-label="Порог склеивания"><i id="blob"></i>
   <div class="seg" id="mode"><button data-m="t">Карточки</button><button data-m="g">Граф</button></div>
 </header>
 <div id="tables"><div id="board"></div></div>
@@ -451,7 +465,7 @@ function render(){
   bodyClass();
   $("tables").hidden = S.m !== "t"; $("graph").hidden = S.m !== "g";
   $("mode").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m === S.m));
-  $("lv").value = S.L;
+  if (!held){ $("lv").value = S.L; placeBlob(); }
   $("ticks").querySelectorAll("button").forEach((b,i)=>b.classList.toggle("on", i === S.L));
   legend(); dockSize();
   S.m === "t" ? drawTables(S.L) : drawGraph(S.L);
@@ -463,8 +477,31 @@ function ticks(){
   $("ticks").innerHTML = D.levels.map((l,i)=>`<button data-l="${i}" data-tip="${esc(nCheck(l.count) + ". " + l.about)}"><b>${l.count}</b>${l.name}</button>`).join("");
   document.title = D.ui.title;
 }
-$("ticks").onclick = e => { const b = e.target.closest("button"); if (b) setLevel(+b.dataset.l); };
-$("lv").oninput = e => setLevel(+e.target.value);
+$("ticks").onclick = e => { const b = e.target.closest("button"); if (b && +b.dataset.l !== S.L){ setLevel(+b.dataset.l); jelly(); } };
+// бегунок ходит плавно, но у каждого уровня притормаживает: чем ближе к делению, тем меньше он отзывается на мышь
+const magnet = v => { const n = Math.round(v), d = v - n; return n + Math.sign(d) * .5 * Math.pow(Math.abs(d) * 2, 2.2); };
+let held = false, calm;
+function placeBlob(){ const lv = $("lv"); $("blob").style.left = lv.offsetLeft + 8 + lv.value / 5 * (lv.offsetWidth - 16) + "px"; }
+function jelly(){ const b = $("blob"); b.classList.remove("settle"); void b.offsetWidth; b.classList.add("settle"); }
+function grab(){ held = true; $("blob").classList.remove("settle"); $("blob").classList.add("held"); }
+function release(){
+  if (!held) return; held = false; clearTimeout(calm);
+  $("blob").classList.remove("held"); $("blob").style.removeProperty("--sx");
+  $("lv").value = S.L; placeBlob(); jelly();
+}
+$("lv").addEventListener("pointerdown", grab);
+addEventListener("pointerup", release); addEventListener("pointercancel", release);
+$("lv").oninput = e => {
+  const v = magnet(+e.target.value), b = $("blob"), was = parseFloat(b.style.left) || 0;
+  e.target.value = v; placeBlob();
+  if (held){ b.style.setProperty("--sx", 1 + Math.min(.45, Math.abs(parseFloat(b.style.left) - was) / 28)); clearTimeout(calm); calm = setTimeout(() => b.style.setProperty("--sx", 1), 90); }
+  setLevel(Math.round(v));
+};
+// у плавного ползунка свой шаг стрелок слишком мелкий, поэтому клавиши листают уровни целиком
+$("lv").onkeydown = e => {
+  const to = {ArrowLeft:S.L-1, ArrowDown:S.L-1, ArrowRight:S.L+1, ArrowUp:S.L+1, Home:0, End:5}[e.key];
+  if (to !== undefined){ e.preventDefault(); e.stopPropagation(); setLevel(to); jelly(); }
+};
 $("mode").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== S.m){ S.m = b.dataset.m; render(); } };
 document.addEventListener("keydown", e => {
   if (document.body.classList.contains("fmode")) return;
@@ -493,28 +530,30 @@ function fitDock(){
   row.style.zoom = 1;
   row.style.zoom = Math.max(DOCK_MIN, Math.min(1, (box.clientWidth-32) / row.getBoundingClientRect().width));
 }
-// верхняя панель: как подвал, до 60% сжимается, дальше края обрезаются поровну
-function fitHeader(){
-  const hb = $("hbar"), box = document.querySelector("header");
-  hb.style.zoom = 1;
-  const side = $("mode").offsetWidth + 36;   // место под переключатель, поровну с обеих сторон, чтобы ползунок был по центру
-  hb.style.zoom = Math.max(DOCK_MIN, Math.min(1, (box.clientWidth-2*side) / hb.getBoundingClientRect().width));
-}
-// блок уровней стоит левее середины на один шаг ползунка (так он не кажется смещённым вправо), пока хватает места
-function shiftLevels(){
-  const hb = $("hbar"), box = document.querySelector("header"), z = +hb.style.zoom || 1;
-  hb.style.position = "relative"; hb.style.left = "0px";
-  const w = hb.getBoundingClientRect().width, step = $("ticks").offsetWidth / 6 * z;
-  hb.style.left = -Math.max(0, Math.min(step, (box.clientWidth - w) / 2 - 12)) / z + "px";
+// шапка: главный в ней центр (уровни или виды заявки), он не сжимается. Поиск и переключатель видов держатся у своих краёв,
+// а когда центр до них доходит, выезжают за край шапки. Если не помещается и сам центр, края экрана его прикрывают.
+function headerFit(){
+  const head = document.querySelector("header"), form = document.body.classList.contains("fmode");
+  const mid = $(form ? "ftypes" : "hbar"), right = $(form ? "fmode" : "mode"), find = $("find");
+  if (!mid || !right || !mid.offsetWidth) return;
+  const W = head.clientWidth, w = mid.offsetWidth, PAD = form ? 16 : 28, GAP = 12, FIND = 160;
+  let from = (W - w) / 2;   // левый край центра
+  if (!form){               // уровни стоят левее середины на один шаг ползунка (так они не кажутся смещёнными вправо), пока это никого не теснит
+    const shift = Math.max(0, Math.min($("ticks").offsetWidth / 6, from - PAD - GAP - FIND));
+    mid.style.left = -shift + "px"; from -= shift;
+  }
+  right.style.right = Math.min(PAD, W - from - w - GAP - right.offsetWidth) + "px";
+  if (find){ const x = Math.min(PAD, from - GAP - FIND); find.style.left = x + "px"; find.classList.toggle("out", x < 0); }
 }
 // концы ползунка совмещаются с серединами крайних подписей уровней
 function fitSlider(){
   const b = $("ticks").querySelectorAll("button"), h = document.querySelector("header").getBoundingClientRect();
   const c = e => { const r = e.getBoundingClientRect(); return r.left + r.width/2 - h.left; };
   const lv = $("lv"), from = c(b[0]), to = c(b[b.length-1]);
-  lv.style.left = (from - 6) + "px"; lv.style.width = (to - from + 12) + "px";
+  lv.style.left = (from - 8) + "px"; lv.style.width = (to - from + 16) + "px";
+  placeBlob();
 }
-function dockSize(){ fitHeader(); shiftLevels(); fitSlider(); fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
+function dockSize(){ headerFit(); fitSlider(); fitDock(); document.documentElement.style.setProperty("--dock", $("dockRow").offsetHeight + "px"); }
 $("board").onclick = e => { const c = e.target.closest(".card.x"); if (c) c.classList.toggle("open"); };
 
 const gr = $("graph"); let drag = null;
@@ -544,6 +583,7 @@ gr.addEventListener("click", e => {
   if (e.target.closest("#panel .x")) return select(null);
 });
 addEventListener("resize", () => dockSize());
+new ResizeObserver(() => { headerFit(); fitSlider(); }).observe(document.querySelector("header"));   // сворачивание левой панели тоже меняет ширину шапки
 new ResizeObserver(() => {
   const b = gr.getBoundingClientRect();
   if (S.m !== "g" || !b.width || !size || (b.width === size.width && b.height === size.height)) return;
@@ -568,6 +608,6 @@ addEventListener("modulechange", e => {
 });
 </script>
 <script src="side.js?v=191dcf26"></script>
-<script src="search.js?v=8b5d8980"></script>
+<script src="search.js?v=e6b9e886"></script>
 </body>
 </html>

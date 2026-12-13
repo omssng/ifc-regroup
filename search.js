@@ -12,7 +12,7 @@
   body:not(.fmode) #find{left:28px;opacity:0;transition:opacity .18s}
   body:not(.fmode)>header:hover #find,body:not(.fmode) #find:focus-within,body:not(.fmode) #find.used{opacity:1}
   @media (hover:none){body:not(.fmode) #find{opacity:1}}
-  body.fnarrow #find{top:14px;transform:none}
+  #find.out:focus-within{left:8px!important}   /* вытесненный поиск по клавише «/» выезжает обратно поверх центра */
   body[data-mod=other] #find{display:none}
   #findBox{display:flex;align-items:center;gap:6px;width:160px;height:29px;padding:0 8px;border:1px solid #cfd3dc;border-radius:8px;background:#fff;color:var(--muted);transition:width .15s;cursor:text}
   #find:focus-within #findBox{width:260px;border-color:var(--mc)}
@@ -37,6 +37,7 @@
   header.insertAdjacentHTML("beforeend", `<div id="find"><label id="findBox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="findIn" type="text" placeholder="Поиск" autocomplete="off" spellcheck="false" aria-label="Поиск по открытому модулю"><button type="button" id="findX" aria-label="Стереть запрос" title="Стереть">×</button></label></div>`);
   body.insertAdjacentHTML("beforeend", `<div id="findList" hidden></div>`);
   const input = $("findIn"), list = $("findList");
+  headerFit();
   let found = [], cur = 0;
 
   // подсветка найденных слов в уже экранированной строке
@@ -104,7 +105,7 @@
   }
 
   /* ---------- список ---------- */
-  const place = () => { const r = $("findBox").getBoundingClientRect(); list.style.left = r.left + "px"; list.style.top = r.bottom + 6 + "px"; };
+  const place = () => { const r = $("findBox").getBoundingClientRect(); list.style.left = Math.max(8, r.left) + "px"; list.style.top = r.bottom + 6 + "px"; };
   const close = () => list.hidden = true;
   function mark(i){
     cur = Math.max(0, Math.min(found.length - 1, i));
