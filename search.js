@@ -29,13 +29,39 @@
   #findList small{display:block;font-size:11.5px;color:var(--muted)}
   #findList span{display:block;font-size:12px;line-height:1.35;margin-top:1px}
   mark{background:#ffe58a;color:inherit;border-radius:2px}
-  .card.found,.node.found,.gn.found,.frow.found,.ffl.found{outline:3px solid var(--mc);outline-offset:2px;border-radius:6px}
+  /* находку обозначает лупа из кружка и палочки: одного размера при любом масштабе графа */
+  #world:has(.node.found) .cloud{display:none}   /* у найденного блока вместо облачка лупа */
+  #lens{position:fixed;inset:0;z-index:4;pointer-events:none}
+  #lens[hidden]{display:none}
+  #lens svg{position:absolute;left:0;top:0;width:300px;height:300px;overflow:visible}
+  #lens g{fill:none;stroke:#008055;stroke-width:3;stroke-linecap:round;transform-origin:135px 135px;animation:lensIn .35s cubic-bezier(.25,1.4,.45,1)}
+  @keyframes lensIn{from{transform:scale(1.3);opacity:0}}
   .mx tr.found td{background:#ffefb8!important}
   .list li.hitli,#fpanel .dep.hitli{background:#fff2c4}
   `;
   document.head.append(css);
   header.insertAdjacentHTML("beforeend", `<div id="find"><label id="findBox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="findIn" type="text" placeholder="Поиск" autocomplete="off" spellcheck="false" aria-label="Поиск по открытому модулю"><button type="button" id="findX" aria-label="Стереть запрос" title="Стереть">×</button></label></div>`);
   body.insertAdjacentHTML("beforeend", `<div id="findList" hidden></div>`);
+  // центр кружка в точке (135,135), палочка вниз и вправо
+  body.insertAdjacentHTML("beforeend", `<div id="lens" aria-hidden="true" hidden><svg viewBox="0 0 300 300"><g><circle cx="135" cy="135" r="130"/><path d="M232 222 L284 269"/></g></svg></div>`);
+  const lens = $("lens"), glass = lens.querySelector("svg");
+  let watching = 0;
+  // лупа держится на находке при прокрутке, сдвиге и масштабе; пропадает, когда находки на экране больше нет
+  function follow(){
+    const el = document.querySelector(".card.found,.node.found,.gn.found,.frow.found,.ffl.found");
+    if (el && el.matches("#world .node") && S.sel !== el.dataset.k) el.classList.remove("found");   // выбрали другой блок
+    if (!el || !el.classList.contains("found") || !el.getClientRects().length){ lens.hidden = true; watching = 0; return; }
+    const r = (el.querySelector(".hitli") || el).getBoundingClientRect();   // в большой карточке: на найденной строке
+    glass.style.transform = `translate(${r.left + r.width/2 - 135}px,${r.top + r.height/2 - 135}px)`;
+    // не заезжать на шапку, левую панель и панель подробностей
+    const area = el.closest("#tables,#graph,#fview") || el.parentElement, box = area.getBoundingClientRect();
+    const side = area.querySelector("#panel,#fpanel");
+    const right = side && !side.hidden ? side.getBoundingClientRect().left : box.right;
+    const top = Math.max(box.top, header.getBoundingClientRect().bottom);
+    lens.style.clipPath = `inset(${top}px ${Math.max(0, innerWidth - right)}px ${Math.max(0, innerHeight - box.bottom)}px ${Math.max(0, box.left)}px)`;
+    lens.hidden = false;
+    watching = requestAnimationFrame(follow);
+  }
   const input = $("findIn"), list = $("findList");
   headerFit();
   let found = [], cur = 0;
@@ -127,6 +153,7 @@
     const x = found[i]; if (!x) return;
     close(); unfind(); x.go();
     input.blur();
+    cancelAnimationFrame(watching); lens.hidden = true; follow();
   }
   const reset = () => { input.value = ""; $("find").classList.remove("used", "has"); close(); unfind(); };
   $("findX").addEventListener("mousedown", e => e.preventDefault());   // курсор остаётся в строке
@@ -141,6 +168,7 @@
   });
   list.addEventListener("click", e => { const b = e.target.closest("button"); if (b) open(+b.dataset.i); });
   document.addEventListener("pointerdown", e => { if (!e.target.closest("#find, #findList")) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") unfind(); });
   document.addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){ e.preventDefault(); input.focus(); input.select(); } });
   addEventListener("resize", close);
   // другой модуль: прежний запрос к нему не относится
