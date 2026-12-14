@@ -34,7 +34,7 @@
   #lens{position:fixed;inset:0;z-index:4;pointer-events:none}
   #lens[hidden]{display:none}
   #lens svg{position:absolute;left:0;top:0;width:300px;height:300px;overflow:visible}
-  #lens g{fill:none;stroke:#008055;stroke-width:3;stroke-linecap:round;transform-origin:135px 135px;animation:lensIn .35s cubic-bezier(.25,1.4,.45,1)}
+  #lens g{fill:none;stroke:var(--mc);stroke-width:3;stroke-linecap:round;transform-origin:135px 135px;animation:lensIn .35s cubic-bezier(.25,1.4,.45,1)}
   @keyframes lensIn{from{transform:scale(1.3);opacity:0}}
   .mx tr.found td{background:#ffefb8!important}
   .list li.hitli,#fpanel .dep.hitli{background:#fff2c4}
