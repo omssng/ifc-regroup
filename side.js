@@ -95,13 +95,13 @@
   const body = document.body, btn = document.getElementById("sideBtn"), stub = document.getElementById("stub");
   const stubText = stub.querySelector("div"), stubDefault = stubText.innerHTML;
   const first = window.FIRST_HASH || "";
-  let current = window.REGROUP_FORM && first.startsWith("#app-") ? "app" : window.REGROUP_TRM && first.startsWith("#trm-") ? "trm" : window.REGROUP_GEO && first.startsWith("#geo-") ? "m22g" : window.REGROUP_MODULE;
+  let current = window.REGROUP_FORM && first.startsWith("#app-") ? "app" : window.REGROUP_TRM && first.startsWith("#trm-") ? "trm" : window.REGROUP_GEO && first.startsWith("#geo-") ? "m22g" : window.REGROUP_GEO && first.startsWith("#pdf-") ? "m22p" : window.REGROUP_MODULE;
   function choose(id){
     current = id;
     svg.querySelectorAll(".sn").forEach(g => g.classList.toggle("on", g.dataset.id === id));
     svg.querySelectorAll(".part").forEach(g => g.classList.toggle("on", g.dataset.part === id));
     const part = PARTS.find(q => q[0] === id);
-    const form = id === "app" && !!window.REGROUP_FORM, trm = id === "trm" && !!window.REGROUP_TRM, geo = id === "m22g" && !!window.REGROUP_GEO, off = !window.MODS[id] && !form && !trm && !geo;
+    const form = id === "app" && !!window.REGROUP_FORM, trm = id === "trm" && !!window.REGROUP_TRM, geo = (id === "m22g" || id === "m22p") && !!window.REGROUP_GEO, off = !window.MODS[id] && !form && !trm && !geo;
     body.dataset.mod = form || trm || geo ? "form" : off ? "other" : "ready";
     if (!form) body.classList.remove("fmode");   // экран заявки уходит до отрисовки: в скрытой области граф не разложить
     if (!trm) body.classList.remove("tmode");
