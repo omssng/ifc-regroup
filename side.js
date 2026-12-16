@@ -4,8 +4,8 @@
   // [id, x, y, w, h, строки названия, цвет, описание, текст пустого экрана]
   const N = [
     // стоит над «Заявкой»: в схеме отрицательный y, чтобы не сдвигать остальные блоки
-    ["trm",118,-76,92,44,["TRM","контейнер"],"#5f6b82","Как заявителю собрать и подготовить контейнер TRM, чтобы потом загрузить его в заявку.",
-      "Здесь будет порядок сборки и подготовки контейнера TRM, который потом загружают в заявку."],
+    ["trm",118,-76,92,44,["TRM","контейнер"],"#5f6b82","Сборка и разбор контейнера TRM: модели, чертежи «Якоря», ведомость и ТЭП в один архив для заявки.",
+      "Сборка и разбор контейнера TRM открываются в локальной копии страницы."],
     ["app",118,0,92,40,["Заявка АГР"],"#5f6b82","Заявление и комплект файлов заявителя."],
     ["m11",118,72,92,44,["ФЛК и","комплектность"],"#4f5bd5","Проверяет анкету, наличие и открытие файлов, базовые ТЭП. Раздаёт файлы остальным модулям."],
     ["m241",0,170,92,44,["IFC-чекер"],"#0e8fb8","Техническая проверка информационной модели в формате IFC."],
@@ -92,15 +92,17 @@
 
   const body = document.body, btn = document.getElementById("sideBtn"), stub = document.getElementById("stub");
   const stubText = stub.querySelector("div"), stubDefault = stubText.innerHTML;
-  let current = window.REGROUP_FORM && (window.FIRST_HASH || "").startsWith("#app-") ? "app" : window.REGROUP_MODULE;
+  const first = window.FIRST_HASH || "";
+  let current = window.REGROUP_FORM && first.startsWith("#app-") ? "app" : window.REGROUP_TRM && first.startsWith("#trm-") ? "trm" : window.REGROUP_MODULE;
   function choose(id){
     current = id;
     svg.querySelectorAll(".sn").forEach(g => g.classList.toggle("on", g.dataset.id === id));
     svg.querySelectorAll(".part").forEach(g => g.classList.toggle("on", g.dataset.part === id));
     const part = PARTS.find(q => q[0] === id);
-    const form = id === "app" && !!window.REGROUP_FORM, off = !window.MODS[id] && !form;
-    body.dataset.mod = form ? "form" : off ? "other" : "ready";
+    const form = id === "app" && !!window.REGROUP_FORM, trm = id === "trm" && !!window.REGROUP_TRM, off = !window.MODS[id] && !form && !trm;
+    body.dataset.mod = form || trm ? "form" : off ? "other" : "ready";
     if (!form) body.classList.remove("fmode");   // экран заявки уходит до отрисовки: в скрытой области граф не разложить
+    if (!trm) body.classList.remove("tmode");
     stub.hidden = !off;
     if (off){
       const n = N.find(q => q[0] === id);

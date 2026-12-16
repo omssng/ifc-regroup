@@ -506,7 +506,7 @@ $("lv").onkeydown = e => {
 };
 $("mode").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== S.m){ S.m = b.dataset.m; render(); } };
 document.addEventListener("keydown", e => {
-  if (document.body.classList.contains("fmode")) return;
+  if (document.body.classList.contains("fmode") || document.body.classList.contains("tmode")) return;
   if (e.key === "Escape" && S.sel) return select(null);
   const c = e.target.closest(".card.x");
   if (c && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); c.classList.toggle("open"); }
@@ -619,8 +619,9 @@ addEventListener("modulechange", e => {
 });
 </script>
 <script src="data-form.js?v=5cd40fe0"></script>
-<script src="side.js?v=fb7268f0"></script>
-<script src="form.js?v=609a313d"></script>
+<script src="trm.js?v=4ae3a6a1"></script>
+<script src="side.js?v=711a8476"></script>
+<script src="form.js?v=3eb50b52"></script>
 <script src="search.js?v=5c6ff250"></script>
 </body>
 </html>
