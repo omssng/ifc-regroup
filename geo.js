@@ -1,0 +1,508 @@
+// Модуль «Транспорт (СТО): GeoJSON»: карта с исходными слоями по пилотной территории и требования в трёх частях.
+// Данные: data-sto.js (требования и проверки) и data-sto-geo.js (слои). Оба подгружаются при первом открытии модуля.
+// Источник этих файлов: SOURCE/ТРАНСПОРТ (СТО)/разработка требований/страница/
+(() => {
+  window.REGROUP_GEO = true;
+  const body = document.body, header = document.querySelector("header");
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const TABS = [["src","Исходные данные"],["scheme","Раздел СТО"],["checks","Проверки"],["map","Карта"]];
+  const hash = (window.FIRST_HASH || location.hash).match(/^#geo-(map|src|scheme|checks)(?:-(cards|graph|table))?$/);
+  const S = {on:false, tab:hash ? hash[1] : "src", hidden:new Set(["heritage","szz","bus_routes"]), base:"osm", user:null, d3:false, view:(hash && hash[2]) || "cards", light:true, site:true, sel:null};
+  let D, G, map, loading;
+
+  const css = document.createElement("style");
+  css.textContent = `
+  body.gmode>header #hbar,body.gmode #lv,body.gmode #blob,body.gmode #mode,body.gmode #tables,body.gmode #graph,body.gmode #stub,body.gmode #dock,body.gmode #find{display:none!important}
+  body:not(.gmode) #gview,body:not(.gmode) #gtitle,body:not(.gmode) #gtabs{display:none!important}
+  body.gmode>header{justify-content:center;align-items:center;padding-top:0}
+  body.gmode.t{display:flex;flex-direction:column;height:100vh}
+  #gtitle{position:absolute;left:36px;top:50%;transform:translateY(-50%);line-height:1.35}
+  #gtitle b{display:block;font-size:14px;color:var(--mc)}
+  #gtitle div{font-size:12px;color:var(--muted)}
+  #gtabs{display:flex;gap:4px;background:#eceef2;border-radius:10px;padding:3px}
+  #gtabs button{border:0;background:none;border-radius:8px;padding:6px 14px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  #gtabs button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(16,24,40,.14)}
+  @media (max-width:1250px){#gtitle{display:none}}
+  #gview{flex:1;min-height:0;position:relative;display:flex}
+  #gmapwrap{flex:1;display:flex;min-width:0}
+  #gmap{flex:1;min-width:0;position:relative}
+  #gbar{position:absolute;left:10px;top:10px;right:52px;z-index:2;display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;pointer-events:none}
+  #gbar>*{pointer-events:auto}
+  #gbase,#gfiles,#g3d{display:flex;gap:3px;background:#fff;border-radius:8px;padding:3px;box-shadow:0 1px 4px rgba(16,24,40,.18)}
+  #g3d button[aria-pressed=true]{background:#eceef2;color:var(--ink);font-weight:600}
+  #g3d button,#gfiles .btn{border:0;background:none;border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;line-height:normal;cursor:pointer;color:var(--muted);text-decoration:none;white-space:nowrap}
+  #g3d button:hover,#gfiles .btn:hover{background:#eceef2;color:var(--ink)}
+  #gmsg{background:#fff;border-radius:8px;padding:7px 10px;font-size:12px;color:var(--ink);box-shadow:0 1px 4px rgba(16,24,40,.18);max-width:340px}
+  #gmsg:empty{display:none}
+  #gdockRow{display:flex;justify-content:center;overflow-x:clip;padding:12px 0 14px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  #gdockIn{display:flex;flex:0 0 auto;width:max-content;align-items:flex-start;gap:30px}
+  #gdockIn>div{flex:0 0 auto}
+  #gdockRow.wrapped #gdockIn{flex-wrap:wrap;width:auto;flex:1 1 auto;justify-content:center;gap:14px 24px;padding:0 12px;max-height:44vh;overflow:auto}
+  #gdockRow label{display:flex;gap:7px;align-items:flex-start;min-height:20px;margin-bottom:2px;cursor:pointer;line-height:1.35}
+  #gdockRow label input{margin:1px 0 0;cursor:pointer}
+  #gdockRow label i{width:11px;height:11px;border-radius:3px;flex:none;margin-top:2px}
+  #gdockRow label img{width:16px;height:16px;flex:none;margin:0 -2.5px}
+  #gdockRow label span{flex:1}
+  #gdockRow .layers{width:190px}
+  #gdockRow .layers h4+label{margin-top:0}
+  #gdockRow .layers h4:not(:first-child){margin-top:9px}
+  #gdockRow .missing{width:200px}
+  #gdockRow .miss{position:relative;padding-left:10px;margin-bottom:3px;line-height:1.35}
+  #gdockRow .miss::before{content:"";position:absolute;left:0;top:6px;width:4px;height:4px;border-radius:50%;background:#c3c8d2}
+  #gdockRow .txt{width:220px}
+  #gdockRow .links{width:220px}
+  #gdockRow .links .li{white-space:normal;line-height:1.35;margin-bottom:3px}
+  #gmap .maplibregl-ctrl-bottom-right,#gmap .maplibregl-ctrl-bottom-left{bottom:var(--gdock,0px)}
+  #gcoord{position:absolute;left:10px;bottom:calc(10px + var(--gdock,0px));z-index:2;background:rgba(255,255,255,.93);border-radius:8px;padding:6px 10px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);box-shadow:0 1px 4px rgba(16,24,40,.18)}
+  #gbase button{border:0;background:none;border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:var(--muted)}
+  #gbase button.on{background:#eceef2;color:var(--ink);font-weight:600}
+  .gpop{font-size:12px;max-height:240px;overflow:auto}
+  .gpop b{display:block;margin-bottom:4px}
+  .gpop td{padding:1px 6px 1px 0;vertical-align:top}
+  .gpop td:first-child{color:var(--muted);white-space:nowrap}
+  #gdoc{flex:1;overflow:auto;padding:24px 20px calc(60px + var(--gdock,0px))}
+  #gdoc .wrap{max-width:1080px;margin:0 auto}
+  #gdoc h2{margin:0 0 4px;font-size:19px}
+  #gdoc h3{margin:26px 0 4px;font-size:15px;color:var(--mc)}
+  #gdoc p.lead{margin:0 0 6px;color:var(--muted);font-size:13px;max-width:820px}
+  .gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-top:10px;align-items:start}
+  .gcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:13px}
+  .gcard b{display:block;margin-bottom:5px;font-size:13.5px}
+  .gcard .t{display:inline-block;font-size:11px;border-radius:5px;padding:0 6px;margin:0 4px 4px 0;background:#eef0f4;color:#555f70}
+  .gcard .t.new{background:#e6f4ea;color:#1e7b3a}
+  .gcard .t.changed{background:#fff2d9;color:#8a5a00}
+  .gcard .t.tr{background:color-mix(in srgb,var(--mc) 12%,#fff);color:var(--mc)}
+  .gcard .kv{margin:3px 0}
+  .gcard .kv span{color:var(--muted)}
+  .gcard summary{cursor:pointer;color:var(--mc);margin-top:5px;font-size:12.5px}
+  .gcard code{font-size:11.5px;color:var(--muted)}
+  #gdoc table{width:100%;border-collapse:collapse;background:#fff;font-size:12.5px;margin-top:10px}
+  #gdoc th,#gdoc td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  #gdoc th{background:#f6f7f9;font-weight:600}
+  #gdoc td.n{white-space:nowrap}
+  #gdoc ol.rq{padding:0;list-style:none;font-size:13px}
+  #gdoc ol.rq li{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:6px}
+  #gdoc ol.rq b{color:var(--mc);margin-right:8px}
+  #gchecks{flex:1;min-width:0;display:flex;flex-direction:column}
+  #gchecks #gdoc{padding-top:14px}
+  #gchecks .lane h2{margin:0 0 3px}
+  #gchecks .wrap h3:first-child{margin-top:4px}
+  .gnote{text-align:center;margin:22px auto 0!important}
+  #gg{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none}
+  #ggw{position:absolute;left:0;top:0;transform-origin:0 0}
+  #ggw svg{position:absolute;left:0;top:0;overflow:visible}
+  #ggw .e{opacity:.6;stroke-width:1.8}
+  #ggw .e.scope{stroke-dasharray:6 4}
+  #ggw .e.torep{display:none;stroke:#5f6b82;stroke-width:1.2}
+  #ggw.focus .e{opacity:.06}
+  #ggw.focus .e.hi{opacity:.95;stroke-width:2.4}
+  #ggw.rfocus .e{opacity:.06}
+  #ggw.rfocus .e.torep{display:inline;opacity:.5}
+    #ggp{position:absolute;right:0;top:0;bottom:var(--gdock,0px);width:340px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;cursor:auto;user-select:text;touch-action:auto}
+  #ggp .x{float:right;border:1px solid var(--line);background:var(--panel);border-radius:8px;min-width:34px;height:34px;cursor:pointer}
+  #ggp h3{font-size:15px;margin:2px 0 4px}
+  #ggp h4{font-size:12px;margin:14px 0 2px;color:var(--muted)}
+  #ggp .dep{font-size:12px;padding:3px 0;border-top:1px dotted var(--line)}
+  #ggp .dep small{display:block;color:var(--muted)}
+  body:not(.gmode) #gseg,body:not(.gmode) #gdock{display:none!important}
+  #gseg{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:2}
+  #gdock{position:fixed;left:var(--side);right:0;bottom:0;z-index:8}
+  #gdockBtn{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:48px;height:21px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;box-shadow:0 -3px 10px rgba(16,24,40,.12);clip-path:inset(-14px -14px 0 -14px);cursor:pointer}
+  #gdockBtn:hover{color:var(--ink)}
+  #gdockBtn[aria-expanded=true]{bottom:calc(100% - 1px)}
+  #gdockBtn[aria-expanded=true] svg{transform:rotate(180deg)}
+  #gdockRow h4{margin:0 0 5px;font-size:12px;color:var(--ink);white-space:nowrap}
+  #gdockRow .li{display:flex;align-items:center;gap:7px;min-height:20px;white-space:nowrap}
+  #gdockRow .sw{width:11px;height:11px;border-radius:3px;flex:none}
+  #gdockRow .ln{width:22px;height:0;border-top:2px solid;flex:none}
+  #gdockRow .ln.gate{border-color:var(--k-gate)}
+  #gdockRow .ln.data{border-color:var(--k-data)}
+  #gdockRow .ln.scope{border-color:var(--k-scope);border-top-style:dashed}
+  #gdockRow .txt p{margin:0 0 5px}
+  @media (max-width:1150px){body.gmode>header{flex-wrap:wrap;gap:6px;padding:6px}#gseg{position:static;transform:none}}
+  `;
+  document.head.append(css);
+  header.insertAdjacentHTML("beforeend", `<div id="gtitle"><b>Транспорт (СТО): GeoJSON</b><div>исходные данные, схема и проверки</div></div>
+    <div id="gtabs">${TABS.map(([k,t]) => `<button type="button" data-t="${k}">${t}</button>`).join("")}</div>`);
+  const view = document.createElement("div"); view.id = "gview"; $("dock").before(view);
+  const VIEWS = [["cards","Карточки"],["graph","Граф"],["table","Таблицы"]];
+  header.insertAdjacentHTML("beforeend", `<div class="seg" id="gseg">${VIEWS.map(([k,n]) => `<button type="button" data-v="${k}">${n}</button>`).join("")}</div>`);
+  $("dock").insertAdjacentHTML("afterend", `<div id="gdock"><button type="button" id="gdockBtn" aria-label="Условные обозначения" title="Условные обозначения" aria-expanded="false" aria-controls="gdockRow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7l6-6 6 6"/></svg></button><div id="gdockRow" hidden></div></div>`);
+  const dockVar = () => document.documentElement.style.setProperty("--gdock", $("gdockRow").offsetHeight + "px");
+  // подвал уменьшается вместе с окном, как у IFC-чекера; если пришлось бы мельчить сильнее 0,6, столбики переносятся
+  function dockFit(){
+    const box = $("gdockRow"), row = $("gdockIn");
+    if (row && box.clientWidth){
+      box.classList.remove("wrapped"); row.style.zoom = 1;
+      const k = (box.clientWidth - 32) / row.getBoundingClientRect().width;
+      if (k >= .6) row.style.zoom = Math.min(1, k);
+      else box.classList.add("wrapped");
+    }
+    dockVar();
+  }
+  new ResizeObserver(() => { if (S.on) dockFit(); }).observe(view);
+  $("gdockBtn").onclick = () => { const row = $("gdockRow"); row.hidden = !row.hidden; $("gdockBtn").setAttribute("aria-expanded", !row.hidden); dockFit(); };
+
+  /* ---------- загрузка данных и библиотек только когда модуль открыт ---------- */
+  const add = src => new Promise((ok, fail) => {
+    const s = document.createElement("script"); s.src = src; s.onload = ok;
+    s.onerror = () => fail(new Error("не загрузился файл " + src)); document.head.append(s);
+  });
+  function load(){
+    if (loading) return loading;
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://unpkg.com/maplibre-gl@5.17.0/dist/maplibre-gl.css"; document.head.append(l);
+    loading = Promise.all([add("data-sto.js?v=9a9e6818"), add("data-sto-geo.js?v=85ca4356"),
+      add("https://unpkg.com/maplibre-gl@5.17.0/dist/maplibre-gl.js"), add("https://unpkg.com/proj4@2.15.0/dist/proj4.js")])
+      .then(() => { D = window.STO; G = window.STO_GEO; proj4.defs("MSK77", G.proj4); });
+    return loading;
+  }
+
+  /* ---------- карта ---------- */
+  const fc = features => ({type:"FeatureCollection", features});
+  // значки точечных слоёв: метро и остановки (векторные, 48 × 48)
+  const svg = body => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48">${body}</svg>`);
+  const ICONS = {
+    metro_entr:{size:[.42,.66], src:svg(`<circle cx="24" cy="24" r="22" fill="#e31e0f" stroke="#fff" stroke-width="3"/><path fill="#fff" transform="translate(6.5 9.5) scale(.07)" d="M170 45L251 198L330 45L440 322H466V344H312V322H342L311 235L251 343L187 235L156 322H187V344H31V322H60Z"/>`)},
+    stops:{size:[.34,.56], src:svg(`<rect x="2" y="2" width="44" height="44" rx="10" fill="#0a7fc2" stroke="#fff" stroke-width="3"/><path fill="#fff" d="M13 14q0-4 4-4h14q4 0 4 4v20H13zM15 34h5v3q0 1.5-1.5 1.5h-2q-1.5 0-1.5-1.5zM28 34h5v3q0 1.5-1.5 1.5h-2q-1.5 0-1.5-1.5z"/><g fill="#0a7fc2"><rect x="18.5" y="12" width="11" height="2.2" rx="1"/><rect x="15.5" y="16.5" width="7.7" height="10" rx="1.2"/><rect x="24.8" y="16.5" width="7.7" height="10" rx="1.2"/><circle cx="17.5" cy="30" r="1.9"/><circle cx="30.5" cy="30" r="1.9"/></g>`)},
+  };
+  const loadIcons = () => Promise.all(Object.entries(ICONS).map(([id, i]) => new Promise(ok => {
+    const img = new Image(96, 96);
+    img.onload = () => { map.addImage(id, img, {pixelRatio:2}); ok(); };
+    img.onerror = ok; img.src = i.src;
+  })));
+  const eachPoint = (c, f) => typeof c[0] === "number" ? f(c) : c.forEach(x => eachPoint(x, f));
+  const mapCoords = (c, f) => typeof c[0] === "number" ? f(c) : c.map(x => mapCoords(x, f));
+  const kinds = l => ({
+    "Point": l.features.some(f => f.geometry.type.endsWith("Point")),
+    "Line": l.features.some(f => f.geometry.type.endsWith("LineString")),
+    "Polygon": l.features.some(f => f.geometry.type.endsWith("Polygon")),
+  });
+  const allLayers = () => S.user ? [...G.layers, S.user] : G.layers;
+  const layerIds = id => [id+"-f", id+"-o", id+"-c", id+"-l", id+"-p"].filter(x => map.getLayer(x));
+  function addLayer(l){
+    map.addSource(l.id, {type:"geojson", data:fc(l.features)});
+    const k = kinds(l), c = l.color, vis = {visibility:S.hidden.has(l.id) ? "none" : "visible"};
+    if (k.Polygon){
+      const fill = {buildings:.55, land:.04, szz:.1, heritage:.3}[l.id] ?? .2;
+      map.addLayer({id:l.id+"-f", type:"fill", source:l.id, filter:["==",["geometry-type"],"Polygon"], layout:vis, paint:{"fill-color":c, "fill-opacity":fill}});
+      map.addLayer({id:l.id+"-o", type:"line", source:l.id, filter:["==",["geometry-type"],"Polygon"], layout:vis,
+        paint:{"line-color":c, "line-width":l.id === "land" ? .9 : .8, "line-opacity":l.id === "land" ? .7 : 1, ...(l.id === "szz" ? {"line-dasharray":[3,2]} : {})}});
+    }
+    // дороги белые, как на картах-подложках; тёмная кайма отделяет их от светлого фона
+    if (k.Line && l.id === "road_graph") map.addLayer({id:l.id+"-c", type:"line", source:l.id, filter:["==",["geometry-type"],"LineString"], layout:{...vis, "line-cap":"round", "line-join":"round"},
+      paint:{"line-color":"#6b7280", "line-width":["interpolate",["linear"],["zoom"],13,3.4,17,9]}});
+    if (k.Line) map.addLayer({id:l.id+"-l", type:"line", source:l.id, filter:["==",["geometry-type"],"LineString"], layout:{...vis, "line-cap":"round"},
+      paint:{"line-color":c, "line-width":l.id === "road_graph" ? ["interpolate",["linear"],["zoom"],13,1.8,17,6] : ["interpolate",["linear"],["zoom"],13,1.4,17,3.2], "line-opacity":.9}});
+    if (k.Point && ICONS[l.id] && map.hasImage(l.id)) map.addLayer({id:l.id+"-p", type:"symbol", source:l.id, filter:["==",["geometry-type"],"Point"],
+      layout:{...vis, "icon-image":l.id, "icon-allow-overlap":true, "icon-size":["interpolate",["linear"],["zoom"],13,ICONS[l.id].size[0],17,ICONS[l.id].size[1]]}});
+    else if (k.Point) map.addLayer({id:l.id+"-p", type:"circle", source:l.id, filter:["==",["geometry-type"],"Point"], layout:vis,
+      paint:{"circle-color":c, "circle-radius":["interpolate",["linear"],["zoom"],13,3,17,7], "circle-stroke-color":"#fff", "circle-stroke-width":1.5}});
+  }
+  const TILES = {
+    osm:["https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap"],
+    sat:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "Esri, Maxar, Earthstar Geographics"],
+    none:null,
+  };
+  // высветление подложки «как через матовое стекло»: [светлая, обычная]
+  const LIGHT = {
+    "base-osm":{"raster-saturation":[-.8,-.8], "raster-opacity":[.38,.75]},
+    "base-sat":{"raster-saturation":[-.35,0], "raster-contrast":[-.15,0], "raster-brightness-min":[.35,0], "raster-opacity":[.34,1]},
+  };
+  const basePaint = id => Object.fromEntries(Object.entries(LIGHT[id]).map(([k,v]) => [k, v[S.light ? 0 : 1]]));
+  function setLight(on){
+    S.light = on;
+    Object.keys(LIGHT).forEach(id => Object.entries(basePaint(id)).forEach(([k,v]) => map.setPaintProperty(id, k, v)));
+  }
+  // участок проектирования: номера из примера СТО по 4-й Магистральной; в присланном слое земли есть не все
+  const SITE = ["77:09:0005011:7126", "77:09:0005011:7121", "77:09:0005011:45"];
+  const siteFound = () => (G.layers.find(l => l.id === "land")?.features || []).filter(f => SITE.includes(f.properties["кадастровый номер"]));
+  function addSite(){
+    map.addSource("site", {type:"geojson", data:fc(siteFound())});
+    const vis = {visibility:S.site ? "visible" : "none"};
+    map.addLayer({id:"site-c", type:"line", source:"site", layout:{...vis, "line-join":"round"}, paint:{"line-color":"#fff", "line-width":9}});
+    map.addLayer({id:"site-l", type:"line", source:"site", layout:{...vis, "line-join":"round"}, paint:{"line-color":"#e0141e", "line-width":5}});
+  }
+  function setSite(on){ S.site = on; ["site-c","site-l"].forEach(x => map.setLayoutProperty(x, "visibility", on ? "visible" : "none")); }
+  function setBase(id){
+    S.base = id;
+    ["osm","sat"].forEach(k => map.setLayoutProperty("base-"+k, "visibility", k === id ? "visible" : "none"));
+    $("gbase").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.b === id));
+  }
+  // объёмные здания: высоты из OpenStreetMap (векторные плитки OpenFreeMap), в присланных слоях этажности и высот нет
+  function set3d(on, move = true){
+    // вместе с объёмом включаются маршруты автобусов; при выключении гаснут, только если их включил объём
+    if (on && S.hidden.has("bus_routes")){ showLayer("bus_routes", true); S.busBy3d = true; }
+    else if (!on && S.busBy3d){ showLayer("bus_routes", false); S.busBy3d = false; }
+    S.d3 = on;
+    if (on && !map.getLayer("osm3d")){
+      map.addSource("ofm", {type:"vector", url:"https://tiles.openfreemap.org/planet"});
+      map.addLayer({id:"osm3d", type:"fill-extrusion", source:"ofm", "source-layer":"building", minzoom:13,
+        paint:{"fill-extrusion-color":"#e3f3fd", "fill-extrusion-opacity":.72,
+          "fill-extrusion-height":["coalesce",["get","render_height"],6], "fill-extrusion-base":["coalesce",["get","render_min_height"],0]}},
+        map.getLayer("stops-p") ? "stops-p" : undefined);
+    }
+    if (map.getLayer("osm3d")) map.setLayoutProperty("osm3d", "visibility", on ? "visible" : "none");
+    if (move) map.easeTo({pitch:on ? 55 : 0, bearing:on ? map.getBearing() : 0, zoom:on ? Math.max(map.getZoom(), 15) : map.getZoom(), duration:700});
+    $("g3d").firstElementChild.setAttribute("aria-pressed", on);
+    const box = $("gdockRow").querySelector("[data-3d]"); if (box) box.checked = on;
+  }
+  function showLayer(id, on){
+    on ? S.hidden.delete(id) : S.hidden.add(id);
+    layerIds(id).forEach(x => map.setLayoutProperty(x, "visibility", on ? "visible" : "none"));
+    const box = $("gdockRow").querySelector(`[data-l="${id}"]`); if (box) box.checked = on;
+  }
+  function drawMap(){
+    const [w,s,e,n] = G.box;
+    map = new maplibregl.Map({container:"gmapc", bounds:[[w,s],[e,n]], fitBoundsOptions:{padding:30}, attributionControl:{compact:true},
+      style:{version:8, sources:Object.fromEntries(["osm","sat"].map(k => [k, {type:"raster", tiles:[TILES[k][0]], tileSize:256, maxzoom:19, attribution:TILES[k][1]}])),
+        layers:[{id:"bg", type:"background", paint:{"background-color":"#f2f2f3"}},
+          {id:"base-osm", type:"raster", source:"osm", paint:basePaint("base-osm")},
+          {id:"base-sat", type:"raster", source:"sat", layout:{visibility:"none"}, paint:basePaint("base-sat")}]}});
+    map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
+    map.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
+    map.on("load", async () => {
+      await loadIcons();
+      const order = ["szz","land","heritage","buildings","schools","clinics","road_graph","bus_routes","stops","metro_entr"];
+      [...G.layers].sort((a,b) => order.indexOf(a.id) - order.indexOf(b.id)).forEach(addLayer);
+      map.addSource("border", {type:"geojson", data:fc(G.border)});
+      map.addLayer({id:"border", type:"line", source:"border", paint:{"line-color":"#1d2330", "line-width":1.6, "line-dasharray":[4,3]}});
+      addSite();
+      if (S.user) addLayer(S.user);
+      setBase(S.base);
+      if (S.d3) set3d(true);
+    });
+    map.on("mousemove", ev => {
+      const {lng, lat} = ev.lngLat, [x,y] = proj4("WGS84", "MSK77", [lng, lat]);
+      $("gcoord").innerHTML = `МСК-77&nbsp; x ${x.toFixed(1)}&nbsp; y ${y.toFixed(1)}<br>WGS 84&nbsp; ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    });
+    map.on("click", ev => {
+      const ids = allLayers().flatMap(l => layerIds(l.id));
+      const box = [[ev.point.x-4, ev.point.y-4], [ev.point.x+4, ev.point.y+4]];
+      const hit = map.queryRenderedFeatures(box, {layers:ids})
+        .sort((a,b) => "flcs".indexOf(b.layer.type[0]) - "flcs".indexOf(a.layer.type[0]))[0];
+      if (!hit) return;
+      const l = allLayers().find(q => q.id === hit.source);
+      const rows = Object.entries(hit.properties).filter(([,v]) => v !== null && v !== "" && v !== "null").map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
+      new maplibregl.Popup({maxWidth:"340px"}).setLngLat(ev.lngLat).setHTML(`<div class="gpop"><b>${esc(l.title)}</b><table>${rows}</table></div>`).addTo(map);
+    });
+    map.on("mousemove", ev => { if (map.isStyleLoaded()) map.getCanvas().style.cursor = map.queryRenderedFeatures(ev.point, {layers:allLayers().flatMap(l => layerIds(l.id))}).length ? "pointer" : ""; });
+  }
+  function list(){
+    const item = l => `<label><input type="checkbox" data-l="${l.id}"${S.hidden.has(l.id) ? "" : " checked"}>${ICONS[l.id] ? `<img src="${ICONS[l.id].src}" alt="">` : `<i style="background:${l.color}${l.color === "#ffffff" ? ";box-shadow:inset 0 0 0 1.5px #6b7280" : ""}"></i>`}
+      <span>${esc(l.title)}</span><small>${l.features.length}</small></label>`;
+    const groups = [...new Set(G.layers.map(l => l.group))];
+    const d3 = `<label><input type="checkbox" data-3d${S.d3 ? " checked" : ""}><i style="background:#e3f3fd;box-shadow:inset 0 0 0 1.5px #8fb4cc"></i><span>Объёмные здания (3D, по OpenStreetMap)</span></label>`;
+    const site = `<label><input type="checkbox" data-site${S.site ? " checked" : ""}><i style="background:#fff;box-shadow:inset 0 0 0 3px #e0141e"></i><span>Участок проектирования: ${siteFound().length} из ${SITE.length} участков</span></label>`;
+    const block = g => `<h4>${g}</h4>` + (g === "Земля и здания" ? site : "") + G.layers.filter(l => l.group === g && l.features.length).map(item).join("") + (g === "Земля и здания" ? d3 : "");
+    const light = `<h4>Подложка</h4><label><input type="checkbox" data-light${S.light ? " checked" : ""}><i style="background:#fff;box-shadow:inset 0 0 0 1.5px #c3c8d2"></i><span>Высветлить карту и спутник</span></label>`;
+    $("gdockRow").innerHTML = `<div id="gdockIn"><div class="layers">${block(groups[0])}${light}${S.user ? `<h4>Ваш файл</h4>${item(S.user)}` : ""}</div>`
+      + `<div class="layers">${groups.slice(1).map(block).join("")}</div>`
+      + `<div class="missing"><h4>Нет в присланных данных</h4>${D.missing.map(t => `<div class="miss">${esc(t)}</div>`).join("")}</div>`
+      + `<div class="txt"><h4>Пример территории</h4><p>Участок на 4-й Магистральной и буфер 800 м. Пунктир это граница выдачи.</p><p>Пересчёт в МСК-77 тот же, что в нашем чекере. Для официальных расчётов нужны параметры из выдачи ДГП.</p></div></div>`;
+    $("gdock").hidden = false; dockFit();
+  }
+  async function openFile(file){
+    const msg = t => $("gmsg").textContent = t;
+    try {
+      const j = JSON.parse(await file.text());
+      const feats = (j.type === "FeatureCollection" ? j.features : [j]).filter(f => f && f.geometry && f.geometry.coordinates);
+      if (!feats.length) throw new Error("в файле нет объектов с геометрией");
+      let first; eachPoint(feats[0].geometry.coordinates, p => first ??= p);
+      // градусы для Москвы лежат около 37 и 55, всё остальное считаем метрами МСК-77
+      const deg = first[0] > 35 && first[0] < 40 && first[1] > 54 && first[1] < 57;
+      const out = feats.map(f => ({type:"Feature", properties:f.properties || {}, geometry:{type:f.geometry.type,
+        coordinates:mapCoords(f.geometry.coordinates, p => deg ? [p[0], p[1]] : proj4("MSK77", "WGS84", [p[0], p[1]]))}}));
+      if (map.getSource("user")){ layerIds("user").forEach(x => map.removeLayer(x)); map.removeSource("user"); }
+      S.user = {id:"user", title:file.name, color:"#111827", features:out}; S.hidden.delete("user");
+      addLayer(S.user); list();
+      const b = new maplibregl.LngLatBounds(); out.forEach(f => eachPoint(f.geometry.coordinates, p => b.extend(p))); map.fitBounds(b, {padding:60, maxZoom:17});
+      msg(`Объектов: ${out.length}. Система координат файла: ${deg ? "WGS 84" : "МСК-77, пересчитано на карту"}.`);
+    } catch (e) { msg("Не открылось: " + e.message); }
+  }
+  function download(){
+    const features = G.layers.flatMap(l => l.features.map(f => ({...f, properties:{layer:l.id, ...f.properties}})));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(fc([...G.border, ...features]))], {type:"application/geo+json"}));
+    a.download = "пилот_WGS84.geojson"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+  function mapTab(){
+    view.innerHTML = `<div id="gmapwrap"><div id="gmap"><div id="gmapc" style="position:absolute;inset:0"></div>
+      <div id="gbar"><div id="gbase">${[["osm","Схема"],["sat","Спутник"],["none","Без подложки"]].map(([k,t]) => `<button type="button" data-b="${k}">${t}</button>`).join("")}</div>
+        <div id="g3d"><button type="button" aria-pressed="${S.d3}" title="Объёмные здания, высоты из OpenStreetMap. Поворот и наклон: правая кнопка мыши">3D здания</button></div>
+        <div id="gfiles"><label class="btn" title="Открыть свой слой GeoJSON: WGS 84 или МСК-77">↑ Открыть GeoJSON<input type="file" id="gfile" accept=".geojson,.json" hidden></label>
+          <a class="btn" href="пилот_МСК77.gpkg" download title="Скачать территорию одним пакетом GeoPackage, МСК-77">↓ GPKG</a>
+          <button type="button" class="btn" id="gdl" title="Скачать слои GeoJSON, WGS 84">↓ GeoJSON</button></div>
+        <div id="gmsg"></div></div>
+      <div id="gcoord">наведите на карту</div></div></div>`;
+    list(); drawMap();
+    $("gbase").onclick = e => { const b = e.target.closest("button"); if (b) setBase(b.dataset.b); };
+    $("gfile").onchange = e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; };
+    $("gdl").onclick = download;
+    $("g3d").onclick = e => { if (e.target.closest("button") && map.getLayer("border")) set3d(!S.d3); };
+    $("gdockRow").onchange = e => {
+      if (e.target.hasAttribute("data-3d")) return set3d(e.target.checked);
+      if (e.target.hasAttribute("data-site")) return setSite(e.target.checked);
+      if (e.target.hasAttribute("data-light")) return setLight(e.target.checked);
+      const id = e.target.dataset.l; if (!id) return;
+      if (id === "bus_routes") S.busBy3d = false;
+      showLayer(id, e.target.checked);
+    };
+  }
+
+  /* ---------- требования ---------- */
+  const STATE = {new:"новый слой", changed:"уточняется", keep:"есть в проекте", src:"есть в проекте"};
+  const card = l => `<div class="gcard"><b>${esc(l.title)}</b>
+    <span class="t ${l.state}">${STATE[l.state]}</span><span class="t">${l.required}</span><span class="t">${D.geom[l.geom] || l.geom}</span>${l.checks.map(c => `<span class="t tr">${c}</span>`).join("")}
+    ${l.carrier ? `<div class="kv"><span>на карте:</span> ${esc(l.carrier)}</div>` : ""}
+    ${l.inside ? `<div class="kv"><span>внутри:</span> ${esc(l.inside)}</div>` : ""}
+    <details><summary>Атрибуты (${l.fields.length}) и пояснение</summary><div class="kv">${esc(l.desc)}</div>
+    <table><tr><th>поле</th><th>что это</th><th>обяз.</th></tr>${l.fields.map(([n,t,r,d]) => `<tr><td class="n"><code>${esc(n)}</code><br><code>${t}</code></td><td>${esc(d)}</td><td>${esc(r)}</td></tr>`).join("")}</table></details></div>`;
+  const groups = ids => ids.map(id => { const g = D.groups.find(q => q.id === id), ls = D.layers.filter(l => l.group === id);
+    return `<h3>${g.title} (${ls.length})</h3><p class="lead">${esc(g.desc)} Заполняет: ${esc(g.who)}.</p><div class="gcards">${ls.map(card).join("")}</div>`; }).join("");
+  const doc = html => { view.innerHTML = `<div id="gdoc"><div class="wrap">${html}<p class="lead" style="margin-top:28px">Черновик для обсуждения, ${D.meta.date}. Не согласован и не является нормативным документом.</p></div></div>`; };
+  const srcTab = () => doc(`<h2>Требования к исходным данным для разработки схемы транспортного обслуживания</h2>
+    <p class="lead">Что ДГП выдаёт проектировщику по постановлению № 3360-ПП и с какими атрибутами. Без этого нечем проверить присланную схему.</p>
+    <h3>Общие условия выдачи</h3><ol class="rq">${D.sourceReqs.map(r => `<li><b>${r.n}</b>${esc(r.text)}</li>`).join("")}</ol>
+    ${groups(["meta","source"])}`);
+  const schemeTab = () => doc(`<h2>Требования к разделу «Схема транспортного обслуживания»</h2>
+    <p class="lead">Что проектировщик возвращает в пакете: проектные объекты, схемы нагрузки и расчётные таблицы.</p>${groups(["scheme","load","calc"])}`);
+  /* ---------- проверки: карточки, граф, таблицы ---------- */
+  // Оформление карточек и блоков графа то же, что у IFC-чекера (классы .lanes, .card, .node из index.html).
+  const PILL = {PDF:["том СТО и буклет","#d08a12"], "ГЕО":["геоданные: пакет GeoPackage","#12a57a"], IFC:["модель ЦИМ","#5b5fd6"], XML:["ведомость ТЭП","#a855c8"]};
+  const EK = {gate:["нет основы","без первой вторая не выполняется"], data:["данные","вторая берёт данные первой"], scope:["общее число","обе читают одно число, проверяет его первая"]};
+  const REP = "REP", NW = 214;
+  const plural = (n, a, b, c) => { const d = n%10, h = n%100; return d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c; };
+  const nPts = n => n + " " + plural(n, "пункт", "пункта", "пунктов");
+  const checkList = () => {
+    const pkg = {id:"PKG", title:"Первичный контроль пакета", what:"Пакет открывается, слои на месте, система координат и атрибуты читаются. Без этого проверки по геоданным не запускаются.",
+      stage:"set", files:["ГЕО"], ft:[], chips:D.acceptance.map(r => [r[0], r[1]]), points:D.acceptance.map(r => `${r[0]}: ${r[1]}`), code:"ПК"};
+    return [pkg, ...D.checks];
+  };
+  const stageOf = c => D.stages.find(s => s[0] === c.stage);
+  const pills = (c, cls) => `<div class="${cls}" data-tip="${esc("Нужны: " + c.files.map(f => PILL[f][0]).join(", "))}">${c.files.map(f => `<i class="pill" style="--c:${PILL[f][1]}">${f}</i>`).join("")}</div>`;
+  const chips = c => `<div class="chips">${c.chips.map(([s,full]) => `<span class="chip" data-tip="${esc(full)}">${esc(s)}</span>`).join("")}</div>`;
+  const olds = c => `<div class="olds">${c.ft.length ? c.ft.map(x => `<span class="old" data-tip="Функциональные требования к проверке">ФТ: ${esc(x)}</span>`).join("") : `<span class="old none" data-tip="Отдельных функциональных требований нет, правила приёмки записаны в черновике требований к пакету">ФТ нет</span>`}</div>`;
+  const pointList = c => `<ul class="list">${c.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>`;
+  const slots = c => D.layers.filter(l => l.checks.includes(c.id));
+  const cardsView = list => `<div class="lanes" style="--n:${D.stages.length};--w:230px">${D.stages.map(([k,name,color]) => { const l = list.filter(c => c.stage === k);
+    return `<section class="lane" style="--c:${color}"><h2>${esc(name)}</h2><div class="lw">${l.length} ${plural(l.length,"проверка","проверки","проверок")}</div>${l.map(c =>
+      `<div class="card x f" role="button" tabindex="0" style="--c:${color};--n:${c.files.length}">${pills(c,"ft")}<div class="path">${esc(c.code || c.id)}</div><div class="nm">${esc(c.title)}</div>
+       <div class="why">${esc(c.what)}</div><div class="meta">проверка · ${nPts(c.points.length)}</div>${chips(c)}${olds(c)}${pointList(c)}</div>`).join("")}</section>`; }).join("")}</div>`;
+  const tableView = () => `<div class="wrap"><h3>Первичный контроль: приёмка пакета до проверок по существу</h3>
+    <table><tr><th>Код</th><th>Что проверяется</th><th>Сообщение при ошибке</th></tr>${D.acceptance.map(r => `<tr>${r.map((c,i) => `<td${i ? "" : ' class="n"'}>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>
+    <h3>Что можно проверять по геоданным, а не по листам PDF</h3>
+    <table><tr><th>Проверка</th><th>Сейчас, по PDF</th><th>По геоданным</th><th>Шифр</th></tr>${D.wide.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+
+  function legend(v){
+    const col = (h, body, cls) => `<div${cls ? ` class="${cls}"` : ""}><h4>${h}</h4>${body}</div>`;
+    $("gdockRow").innerHTML = `<div id="gdockIn">` + col("Стадии", D.stages.map(([,n,c]) => `<div class="li"><i class="sw" style="background:${c}"></i>${esc(n)}</div>`).join(""))
+      + col("Какие данные нужны", Object.entries(PILL).map(([k,[n,c]]) => `<div class="li"><i class="pill" style="--c:${c}">${k}</i>${n}</div>`).join(""))
+      + (v === "graph" ? col("Связи", Object.entries(EK).map(([k,[n,full]]) => `<div class="li"><i class="ln ${k}"></i>${n}: ${full}</div>`).join(""), "links") : "")
+      + `<div class="txt"><h4>Проверки транспорта</h4><p>Черновик для обсуждения, ${D.meta.date}. Итоговое решение по каждой проверке остаётся за экспертом.</p><p>${v === "graph" ? "Щелчок по блоку открывает пункты, основания и слои." : "Щелчок по карточке показывает пункты проверки."}</p></div></div>`;
+    $("gdock").hidden = false; dockFit();
+  }
+  // облачко вокруг выбранного блока, как в графе IFC-чекера
+  function cloud(n, k){
+    const u = Math.max(1, Math.min(2.2, .8 / k)), pad = 5*u, x = n.offsetLeft - pad, y = n.offsetTop - pad, w = n.offsetWidth + 2*pad, h = n.offsetHeight + 2*pad, size = [15,26,11,21,31,13,18];
+    let i = [...n.dataset.k].reduce((a,c) => a + c.charCodeAt(0), 0), d = `M${x},${y}`;
+    for (const [ax,ay,bx,by] of [[x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]]){
+      const len = Math.hypot(bx-ax, by-ay), parts = [];
+      for (let s = 0; s < len; ){ const p = size[i++ % size.length]*u; parts.push(p); s += p; }
+      const q = len / parts.reduce((a,p) => a+p, 0); let s = 0;
+      parts.forEach(p => { const c = p*q; s += c; d += ` A${c*.62},${c*.62} 0 0 1 ${ax+(bx-ax)*s/len},${ay+(by-ay)*s/len}`; });
+    }
+    const e = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    e.setAttribute("class", "cloud"); e.setAttribute("d", d + "Z"); e.style.setProperty("--c", n.style.getPropertyValue("--c") || "#5f6b82");
+    $("ggw").querySelector("svg").append(e);
+  }
+
+  function checksTab(){
+    const list = checkList(), v = S.view;
+    view.innerHTML = `<div id="gchecks">
+      ${v === "graph" ? `<div id="gg"><div id="ggw"></div><aside id="ggp" hidden></aside></div>` : `<div id="gdoc">${v === "cards" ? cardsView(list) : tableView()}
+        <p class="lead gnote">Черновик для обсуждения, ${D.meta.date}. Итоговое решение по каждой проверке остаётся за экспертом.</p></div>`}
+    </div>`;
+    legend(v);
+    if (v === "cards"){
+      const open = e => { const c = e.target.closest(".card.x"); if (c) c.classList.toggle("open"); };
+      view.querySelector(".lanes").onclick = open;
+      view.querySelector(".lanes").onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); open(e); } };
+    }
+    if (v === "graph") graph(list);
+  }
+
+  function graph(list){
+    const box = $("gg"), W = $("ggw"), byId = new Map(list.map(c => [c.id, c])), links = D.links;
+    const cols = [["PKG","ТР-01","ТР-04","ТР-05","ТР-07"], ["ТР-02","ТР-06"], ["ТР-03"], [REP]];
+    W.innerHTML = `<svg></svg>` + list.map(c => `<div class="node f" data-k="${c.id}" style="--c:${stageOf(c)[2]};--n:${c.files.length}">${pills(c,"ft")}
+        <div class="nm">${esc(c.title)}</div><div class="meta">${esc(c.code || c.id)} · ${nPts(c.points.length)}</div></div>`).join("")
+      + `<div class="node rep" data-k="${REP}"><div class="nm">Отчёт эксперту</div><div class="meta">итог всех проверок транспорта</div></div>`;
+    const el = new Map([...W.querySelectorAll(".node")].map(e => [e.dataset.k, e])), GX = 190, GY = 26;
+    const heights = cols.map(col => col.reduce((a,k) => a + el.get(k).offsetHeight + GY, -GY)), H = Math.max(...heights), P = new Map();
+    cols.forEach((col,d) => { let y = (H - heights[d]) / 2 + 26; col.forEach(k => { const e = el.get(k); P.set(k, {x:d*(NW+GX), y, h:e.offsetHeight}); e.style.left = d*(NW+GX) + "px"; e.style.top = y + "px"; y += e.offsetHeight + GY; }); });
+    const width = cols.length*(NW+GX) - GX, height = H + 26;
+    const curve = (a, b) => { const p = P.get(a), q = P.get(b), x1 = p.x+NW, y1 = p.y+p.h/2, x2 = q.x, y2 = q.y+q.h/2, dx = Math.max(40, (x2-x1)*.45); return `M${x1},${y1}C${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`; };
+    cols.forEach((col,d) => W.insertAdjacentHTML("beforeend", `<div class="ch" style="left:${d*(NW+GX)}px">${d === cols.length-1 ? "Отчёт" : "Слой " + (d+1)}</div>`));
+    const svg = W.querySelector("svg"); svg.setAttribute("width", width); svg.setAttribute("height", height);
+    svg.innerHTML = `<defs>${Object.keys(EK).map(k => `<marker id="gm-${k}" viewBox="0 -4 8 8" refX="8" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,-4L8,0L0,4Z" fill="var(--k-${k})"/></marker>`).join("")}</defs>`
+      + links.map(([a,b,k,why],i) => `<path class="e ${k}" data-i="${i}" d="${curve(a,b)}" stroke="var(--k-${k})" marker-end="url(#gm-${k})"/><path class="hit" d="${curve(a,b)}" data-tip="${esc(`${byId.get(a).title} → ${byId.get(b).title}\n${why}`)}"/>`).join("")
+      + list.map(c => `<path class="e torep" d="${curve(c.id, REP)}"/>`).join("");
+
+    let T, drag = null;
+    const apply = () => W.style.transform = `translate(${T.x}px,${T.y}px) scale(${T.k})`;
+    const b = box.getBoundingClientRect(), k0 = Math.min((b.width-48)/width, (b.height-48)/height, 1.15);
+    T = {k:k0, x:(b.width-width*k0)/2, y:(b.height-height*k0)/2}; apply();
+    // подсветка: всё, что выше и ниже выбранного блока по связям
+    const focus = id => {
+      W.classList.toggle("focus", !!id && id !== REP); W.classList.toggle("rfocus", id === REP);
+      const hi = new Set(id ? [id, REP] : []), eh = new Set();
+      if (id && id !== REP) for (const [from,to] of [[0,1],[1,0]]){ const q = [id]; while (q.length){ const v = q.pop(); links.forEach((l,i) => { if (l[from] !== v) return; eh.add(i); if (!hi.has(l[to])){ hi.add(l[to]); q.push(l[to]); } }); } }
+      el.forEach((n,key) => n.classList.toggle("hi", hi.has(key)));
+      W.querySelectorAll(".e").forEach(e => e.classList.toggle("hi", eh.has(+(e.dataset.i ?? -1))));
+    };
+    const select = id => {
+      S.sel = id; focus(id);
+      W.querySelectorAll(".cloud").forEach(e => e.remove());
+      if (id) cloud(el.get(id), T.k);
+      const A = $("ggp"); A.hidden = !id; if (!id) return;
+      if (id === REP){ A.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">итоговый узел</div><h3>Отчёт эксперту</h3><div class="why">Сюда сходятся статус и комментарий по каждой проверке транспорта.</div>`; return; }
+      const c = byId.get(id), ls = slots(c);
+      const dep = (me, other) => links.filter(l => l[me] === id).map(l => `<div class="dep">${esc(byId.get(l[other]).title)}<small>${EK[l[2]][0]}: ${esc(l[3])}</small></div>`).join("") || `<div class="dep">нет</div>`;
+      A.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">${esc(c.code || c.id)} · ${esc(stageOf(c)[1])}</div><h3>${esc(c.title)}</h3><div class="why">${esc(c.what)}</div>
+        ${pills(c,"ftrow")}${olds(c)}<h4>Что проверяется: ${c.points.length}</h4>${pointList(c)}
+        ${c.id === "PKG" ? "" : `<h4>Основание</h4><div class="dep">${esc(c.norm)}</div>`}
+        ${ls.length ? `<h4>Слои геоданных: ${ls.length}</h4>${ls.map(l => `<div class="dep">${esc(l.title)}</div>`).join("")}` : ""}
+        <h4>Опирается на</h4>${dep(1,0)}<h4>От неё зависят</h4>${dep(0,1)}`;
+      A.scrollTop = 0;
+    };
+    box.onwheel = e => { if (e.target.closest("#ggp")) return; e.preventDefault(); const r = box.getBoundingClientRect(), k = Math.min(3, Math.max(.15, T.k*Math.exp(-e.deltaY*.0015))), f = k/T.k, cx = e.clientX-r.left, cy = e.clientY-r.top; T = {k, x:cx-(cx-T.x)*f, y:cy-(cy-T.y)*f}; apply(); };
+    box.onpointerdown = e => { if (e.button || e.target.closest("#ggp")) return; drag = {x:e.clientX, y:e.clientY, tx:T.x, ty:T.y, moved:false, node:e.target.closest(".node")}; box.setPointerCapture(e.pointerId); };
+    box.onpointermove = e => { if (!drag) return; const dx = e.clientX-drag.x, dy = e.clientY-drag.y; if (Math.hypot(dx,dy) > 4) drag.moved = true; if (drag.moved){ T.x = drag.tx+dx; T.y = drag.ty+dy; apply(); } };
+    box.onpointerup = () => { if (!drag) return; if (!drag.moved) select(drag.node && drag.node.dataset.k !== S.sel ? drag.node.dataset.k : null); drag = null; };
+    box.onpointercancel = () => drag = null;
+    box.onmouseover = e => { if (S.sel || drag) return; const n = e.target.closest(".node"); focus(n ? n.dataset.k : null); };
+    $("ggp").onclick = e => { if (e.target.closest(".x")) select(null); };
+  }
+  addEventListener("keydown", e => { if (S.on && e.key === "Escape" && S.sel && $("ggp")){ $("ggp").querySelector(".x")?.click(); } });
+  function render(){
+    header.querySelectorAll("#gtabs button").forEach(b => b.classList.toggle("on", b.dataset.t === S.tab));
+    history.replaceState(null, "", "#geo-" + S.tab + (S.tab === "checks" ? "-" + S.view : ""));
+    $("gseg").hidden = S.tab !== "checks"; $("gdock").hidden = true; document.documentElement.style.setProperty("--gdock", "0px");
+    $("gseg").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.view));
+    load().then(() => {
+      if (!S.on) return;
+      if (map){ map.remove(); map = null; }
+      ({map:mapTab, src:srcTab, scheme:schemeTab, checks:checksTab})[S.tab]();
+    }).catch(e => { loading = null; view.innerHTML = `<div id="gdoc">Не получилось открыть раздел: ${esc(e.message)}</div>`; });
+  }
+  $("gseg").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.v !== S.view){ S.view = b.dataset.v; S.sel = null; render(); } };
+  $("gtabs").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.t !== S.tab){ S.tab = b.dataset.t; render(); } };
+  addEventListener("modulechange", e => {
+    const on = e.detail === "m22g";
+    if (on === S.on) return;
+    S.on = on; body.classList.toggle("gmode", on);
+    if (on){ document.title = "Транспорт (СТО): GeoJSON"; render(); }
+    else { if (map){ map.remove(); map = null; } view.innerHTML = ""; history.replaceState(null, "", location.pathname); }
+  });
+})();

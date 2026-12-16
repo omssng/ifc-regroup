@@ -12,10 +12,12 @@
     ["m12",118,170,92,44,["Буклет АГР"],"#c77700","Полнота буклета в PDF: разделы, листы, рендеры, ТЭП."],
     ["m242",236,170,92,44,["НПМ / ВПМ"],"#a2459f","Техническая проверка низко- и высокополигональной моделей (FBX). Внешний вид смотрит «Облик здания»."],
     ["m21",0,300,92,44,["Град. анализ"],"#3f8f2b","Градостроительный анализ: участок и показатели объекта против документации и решений ГЗК."],
-    ["ext",118,300,92,44,["Внешние","данные"],"#0f8a6a","Запрос внешних данных (Мосдата, data.mos.ru). Проверок не выполняет."],
+    ["ext",118,300,92,44,["Внешние","данные"],"#0f8a6a","Запрос внешних данных (Мосдата, data.mos.ru). Проверок не выполняет.",
+      "Служебный модуль: по кадастровому номеру, контуру участка и адресу запрашивает данные из городских и федеральных систем и отдаёт их остальным модулям в одном виде. Своих проверок у него нет.<br><br>Росреестр (НСПД): контур, площадь, вид разрешённого использования.<br>ГлавАПУ: расчётные ТЭП по контуру.<br>ИАС УГД: решения ГЗК, ГПЗУ, ППТ, ПЗЗ, инфраструктурные договоры.<br>ГИС ОГД: исходные данные для схемы транспортного обслуживания, зоны с особыми условиями.<br>Наборы города: объекты культурного наследия, реновация, адресная инвестиционная программа."],
     ["m23",236,300,92,44,["Облик здания"],"#8a63d2","Сравнивает картинки из буклета с моделями НПМ и ВПМ: фасады, пятый фасад, архитектурная подсветка."],
     ["m22",56,430,216,44,["Транспорт (СТО)"],"#d6455d","Схема транспортного обслуживания и парковки. Общие входы для обоих вариантов."],
-    ["rep",118,530,92,44,["Отчёт","эксперту"],"#5f6b82","Статусы и комментарии всех модулей."],
+    ["rep",118,530,92,44,["Отчёт","эксперту"],"#5f6b82","Статусы и комментарии всех модулей.",
+      "Здесь появятся примеры отчётов.<br>Отчёт собирает по каждой проверке статус и комментарий из всех модулей. Решение принимает эксперт."],
   ];
   // варианты транспорта: боковые части одного блока [id, x внутри блока, подпись, описание]
   const PARTS = [
@@ -23,7 +25,7 @@
     ["m22p",164,"PDF","Вариант по PDF: схема берётся из листов буклета АГР и тома СТО."],
   ];
   const PW = 52;
-  const MOD = new Set(["trm","m11","m241","m12","m242","m21","m23"]);   // у транспорта кликаются только варианты GeoJSON и PDF
+  const MOD = new Set(["trm","m11","m241","m12","m242","m21","m23","ext","rep"]);   // у транспорта кликаются только варианты GeoJSON и PDF
   if (window.REGROUP_FORM) MOD.add("app");        // узел нажимается, когда подключены бланки заявки (data-form.js)
   // [откуда, куда, точки; в каждой линия идёт вертикально (или горизонтально, если третьим 1), пунктир]
   const E = [
@@ -93,14 +95,14 @@
   const body = document.body, btn = document.getElementById("sideBtn"), stub = document.getElementById("stub");
   const stubText = stub.querySelector("div"), stubDefault = stubText.innerHTML;
   const first = window.FIRST_HASH || "";
-  let current = window.REGROUP_FORM && first.startsWith("#app-") ? "app" : window.REGROUP_TRM && first.startsWith("#trm-") ? "trm" : window.REGROUP_MODULE;
+  let current = window.REGROUP_FORM && first.startsWith("#app-") ? "app" : window.REGROUP_TRM && first.startsWith("#trm-") ? "trm" : window.REGROUP_GEO && first.startsWith("#geo-") ? "m22g" : window.REGROUP_MODULE;
   function choose(id){
     current = id;
     svg.querySelectorAll(".sn").forEach(g => g.classList.toggle("on", g.dataset.id === id));
     svg.querySelectorAll(".part").forEach(g => g.classList.toggle("on", g.dataset.part === id));
     const part = PARTS.find(q => q[0] === id);
-    const form = id === "app" && !!window.REGROUP_FORM, trm = id === "trm" && !!window.REGROUP_TRM, off = !window.MODS[id] && !form && !trm;
-    body.dataset.mod = form || trm ? "form" : off ? "other" : "ready";
+    const form = id === "app" && !!window.REGROUP_FORM, trm = id === "trm" && !!window.REGROUP_TRM, geo = id === "m22g" && !!window.REGROUP_GEO, off = !window.MODS[id] && !form && !trm && !geo;
+    body.dataset.mod = form || trm || geo ? "form" : off ? "other" : "ready";
     if (!form) body.classList.remove("fmode");   // экран заявки уходит до отрисовки: в скрытой области граф не разложить
     if (!trm) body.classList.remove("tmode");
     stub.hidden = !off;

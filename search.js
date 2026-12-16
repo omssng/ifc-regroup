@@ -8,10 +8,18 @@
 
   const css = document.createElement("style");
   css.textContent = `
-  #find{position:absolute;left:16px;top:50%;transform:translateY(-50%);z-index:6}
-  body:not(.fmode) #find{left:28px;opacity:0;transition:opacity .18s}
-  body:not(.fmode)>header:hover #find,body:not(.fmode) #find:focus-within,body:not(.fmode) #find.used{opacity:1}
-  @media (hover:none){body:not(.fmode) #find{opacity:1}}
+  #find{position:absolute;left:36px;top:50%;transform:translateY(-50%);z-index:6}
+  /* пока мышь не над шапкой, на месте поиска стоит подпись открытого раздела */
+  #find{opacity:0;transition:opacity .18s}
+  header:hover #find,#find:focus-within,#find.used{opacity:1}
+  #mtitle{position:absolute;left:36px;top:50%;transform:translateY(-50%);line-height:1.35;white-space:nowrap;pointer-events:none;transition:opacity .18s}
+  #mtitle b{display:block;font-size:14px;color:var(--mc)}
+  #mtitle div{font-size:12px;color:var(--muted)}
+  header:hover #mtitle,header:has(#find:focus-within) #mtitle,header:has(#find.used) #mtitle{opacity:0}
+  #mtitle.short div{display:none}
+  #mtitle.out,body.gmode #mtitle,body.tmode>header #ttitle{display:none}
+  body.tmode>header:hover #mtitle,body[data-mod=other]>header:hover #mtitle{opacity:1}
+  @media (hover:none){#find{opacity:1}body:not(.tmode):not([data-mod=other]) #mtitle{display:none}}
   #find.out:focus-within{left:8px!important}   /* вытесненный поиск по клавише «/» выезжает обратно поверх центра */
   body[data-mod=other] #find{display:none}
   #findBox{display:flex;align-items:center;gap:6px;width:160px;height:29px;padding:0 8px;border:1px solid #cfd3dc;border-radius:8px;background:#fff;color:var(--muted);transition:width .15s;cursor:text}
@@ -42,6 +50,37 @@
   document.head.append(css);
   header.insertAdjacentHTML("beforeend", `<div id="find"><label id="findBox"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="findIn" type="text" placeholder="Поиск" autocomplete="off" spellcheck="false" aria-label="Поиск по открытому модулю"><button type="button" id="findX" aria-label="Стереть запрос" title="Стереть">×</button></label></div>`);
   body.insertAdjacentHTML("beforeend", `<div id="findList" hidden></div>`);
+  const TITLES = {
+    trm:["TRM контейнер","сборка и разбор комплекта для заявки на САГР"],
+    app:["Заявка АГР","бланки заявления и порядок их заполнения"],
+    m11:["ФЛК и комплектность","анкета, файлы и базовые ТЭП"],
+    m241:["IFC-чекер","требования к ЦИМ, разложенные по проверкам"],
+    m12:["Буклет АГР","разделы и листы буклета"],
+    m242:["НПМ и ВПМ","модели низкой и высокой детализации"],
+    m21:["Градостроительный анализ","участок и показатели объекта"],
+    ext:["Внешние данные","запросы к городским и федеральным системам"],
+    m23:["Облик здания","буклет против моделей: фасады и подсветка"],
+    rep:["Отчёт эксперту","статусы и комментарии всех модулей"],
+    m22p:["Транспорт (СТО): PDF","схема из листов буклета и тома СТО"],
+  };
+  header.insertAdjacentHTML("beforeend", `<div id="mtitle"><b></b><div></div></div>`);
+  const mtitle = $("mtitle");
+  // подпись прячется, если до неё доходит середина шапки
+  function fitTitle(){
+    mtitle.classList.remove("out","short");
+    const mid = $(body.classList.contains("fmode") ? "ftypes" : "hbar");
+    const hit = () => mid && mid.getClientRects().length && mid.getBoundingClientRect().left < mtitle.getBoundingClientRect().right + 12;
+    if (hit()) mtitle.classList.add("short");
+    if (hit()) mtitle.classList.add("out");
+  }
+  function setTitle(id){
+    const v = TITLES[id]; mtitle.hidden = !v; if (!v) return;
+    mtitle.querySelector("b").textContent = v[0]; mtitle.querySelector("div").textContent = v[1];
+    setTimeout(fitTitle, 60);
+  }
+  setTitle((document.querySelector("#scheme .part.on") || {}).dataset?.part || (document.querySelector("#scheme .sn.on") || {}).dataset?.id);
+  addEventListener("modulechange", e => setTitle(e.detail));
+  new ResizeObserver(() => setTimeout(fitTitle, 0)).observe(header);
   // центр кружка в точке (135,135), палочка вниз и вправо
   body.insertAdjacentHTML("beforeend", `<div id="lens" aria-hidden="true" hidden><svg viewBox="0 0 300 300"><g><circle cx="135" cy="135" r="130"/><path d="M232 222 L284 269"/></g></svg></div>`);
   const lens = $("lens"), glass = lens.querySelector("svg");

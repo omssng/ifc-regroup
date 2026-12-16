@@ -101,7 +101,10 @@ body:not(.no-files) .card.f,body:not(.no-files) .node.f{min-height:calc(var(--n)
 
 /* левая панель со схемой модулей */
 body{--side:344px;padding-left:var(--side)}
-body.side-closed{--side:46px}
+body.side-closed{--side:0px}
+/* свёрнутая панель не занимает колонку: остаётся только стрелка в рамке слева от шапки */
+body.side-closed>header{margin-left:46px}
+body.side-closed #side{width:46px;bottom:auto}
 #side{position:fixed;left:0;top:0;bottom:0;width:var(--side);z-index:10;display:flex;flex-direction:column;background:#fff;border-right:1px solid var(--line)}
 #sideHead{position:relative;display:flex;align-items:center;justify-content:center;height:70px;padding:0 44px;border-bottom:1px solid var(--line);flex:none}
 /* заголовок колонки серый, пока мышь не над ней */
@@ -141,6 +144,8 @@ body.side-closed{--side:46px}
 body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] #mode,body[data-mod=other] #tables,body[data-mod=other] #graph,body[data-mod=other] #dock{display:none}
 @media (max-width:900px){
   body{padding-left:46px}
+  body.side-closed{padding-left:0}
+  body.side-closed #dock{left:0!important}
   body:not(.side-closed) #side{width:min(344px,100vw);box-shadow:4px 0 20px rgba(16,24,40,.18)}
   #dock{left:46px!important}
 }
@@ -506,7 +511,7 @@ $("lv").onkeydown = e => {
 };
 $("mode").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== S.m){ S.m = b.dataset.m; render(); } };
 document.addEventListener("keydown", e => {
-  if (document.body.classList.contains("fmode") || document.body.classList.contains("tmode")) return;
+  if (document.body.classList.contains("fmode") || document.body.classList.contains("tmode") || document.body.classList.contains("gmode")) return;
   if (e.key === "Escape" && S.sel) return select(null);
   const c = e.target.closest(".card.x");
   if (c && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); c.classList.toggle("open"); }
@@ -547,14 +552,14 @@ function headerFit(){
   const head = document.querySelector("header"), form = document.body.classList.contains("fmode");
   const mid = $(form ? "ftypes" : "hbar"), right = $(form ? "fmode" : "mode"), find = $("find");
   if (!mid || !right || !mid.offsetWidth) return;
-  const W = head.clientWidth, w = mid.offsetWidth, PAD = form ? 16 : 28, GAP = 12, FIND = 160;
+  const W = head.clientWidth, w = mid.offsetWidth, PAD = form ? 16 : 28, GAP = 12, FIND = 160, LEFT = 36;
   let from = (W - w) / 2;   // левый край центра
   if (!form){               // уровни стоят левее середины на один шаг ползунка (так они не кажутся смещёнными вправо), пока это никого не теснит
-    const shift = Math.max(0, Math.min($("ticks").offsetWidth / 6, from - PAD - GAP - FIND));
+    const shift = Math.max(0, Math.min($("ticks").offsetWidth / 6, from - LEFT - GAP - FIND));
     mid.style.left = -shift + "px"; from -= shift;
   }
   right.style.right = Math.min(PAD, W - from - w - GAP - right.offsetWidth) + "px";
-  if (find){ const x = Math.min(PAD, from - GAP - FIND); find.style.left = x + "px"; find.classList.toggle("out", x < 0); }
+  if (find){ const x = Math.min(LEFT, from - GAP - FIND); find.style.left = x + "px"; find.classList.toggle("out", x < 0); }
 }
 // концы ползунка совмещаются с серединами крайних подписей уровней
 function fitSlider(){
@@ -619,9 +624,10 @@ addEventListener("modulechange", e => {
 });
 </script>
 <script src="data-form.js?v=5cd40fe0"></script>
-<script src="trm.js?v=4ae3a6a1"></script>
-<script src="side.js?v=711a8476"></script>
-<script src="form.js?v=3eb50b52"></script>
-<script src="search.js?v=5c6ff250"></script>
+<script src="trm.js?v=62b13d42"></script>
+<script src="geo.js?v=9c1dbccb"></script>
+<script src="side.js?v=926243a9"></script>
+<script src="form.js?v=7b6916d7"></script>
+<script src="search.js?v=3f6f9e01"></script>
 </body>
 </html>

@@ -418,5 +418,5 @@
 
   const h = (window.FIRST_HASH || "").match(/^#app-(cards|graph|matrix|form)-(.+)$/);
   if (h && typeById.has(decodeURIComponent(h[2]))){ S.view = h[1]; S.type = decodeURIComponent(h[2]); }
-  if (body.dataset.mod === "form" && !body.classList.contains("tmode")) turn(true);   // страницу открыли сразу по ссылке на заявку (экран TRM тоже особый)
+  if (body.dataset.mod === "form" && !body.classList.contains("tmode") && !body.classList.contains("gmode")) turn(true);   // страницу открыли сразу по ссылке на заявку (экран TRM тоже особый)
 })();

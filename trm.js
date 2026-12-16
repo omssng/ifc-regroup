@@ -242,7 +242,7 @@
     const low = s => s.split("/").pop().trim().normalize("NFC").toLocaleLowerCase("ru");
     const pick = n => { let c = list.filter(x => norm(x.name).toLocaleLowerCase("ru") === norm(n).toLocaleLowerCase("ru")); if (!c.length) c = list.filter(x => low(x.name) === low(n));
       if (!c.length && !/\.(ifc|ifczip|zip)$/i.test(n)) c = list.filter(x => ["ifc","ifczip"].some(e => low(x.name) === low(n) + "." + e)); return c; };
-    const asFile = async x => new File([await x.get()], x.name.split("/").pop(), {lastModified: Date.now()});
+    const asFile = async x => Object.assign(new File([await x.get()], x.name.split("/").pop(), {lastModified: Date.now()}), {_way: 2});
     const files = {}; SLOTS.forEach(s => files[s.id] = []); const att = [], warn = [], seen = new Set(); let nAtt = 0;
     files.ved = [await asFile(found[0].it)];
     for (const r of found[0].rows){
@@ -266,6 +266,7 @@
   /* ---------- наше дополнение: положить всё разом ---------- */
   async function dropAll(list){
     const out = [], left = [];
+    list.forEach(f => f._way = 1);
     const zips = list.filter(f => ext(f.name) === "zip"), rest = list.filter(f => ext(f.name) !== "zip");
     for (const f of rest){
       const e = ext(f.name);
@@ -298,7 +299,7 @@
   #ttitle{text-align:center;line-height:1.2;white-space:nowrap}#ttitle b{font-size:16px}#ttitle div{font-size:12px;color:var(--muted)}
   #tsw{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:2}
   #tsw button[aria-pressed=true]{background:var(--mc);color:#fff}
-  #tview{flex:1;min-height:0;overflow:auto;padding:18px 16px 60px}
+  #tview{flex:1;min-height:0;overflow:auto;padding:18px 16px 60px;container:tv/inline-size}
   .tw{max-width:1060px;margin:0 auto}
   .tw h2{font-size:22px;margin:0 0 12px}.tw h3{font-size:16px;margin:22px 0 8px}
   .tstat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
@@ -348,8 +349,68 @@
   .tw td,.tw th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
   .tw th{background:var(--bg)}
   .tag{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 5px;background:#eef0f4;color:var(--muted);white-space:nowrap}
+  #tview.build{padding-bottom:calc(60px + var(--tdock,0px))}
+  .tways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch;margin-top:6px}
+  .tway{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--wc);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .tway h4{margin:0;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tway h4 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--wc);color:#fff;font-size:12.5px;flex:none}
+  .tway .src{font-size:10.5px;font-weight:700;border-radius:4px;padding:1px 6px;background:#eef0f4;color:var(--muted);white-space:nowrap}
+  .tway .src.our{background:#fff1d6;color:#8a5a00}
+  .tway dl{margin:0;font-size:12.5px}
+  .tway dt{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em;margin-top:6px}.tway dd{margin:1px 0 0}
+  .tway .act{margin-top:auto}
+  .tway .tdrop{border-color:color-mix(in srgb,var(--wc) 45%,#fff);padding:12px;font-size:12.5px}
+  .tway .tdrop b{color:var(--wc)}.tway .tdrop.over{background:color-mix(in srgb,var(--wc) 8%,#fff)}
+  .tway .down{font-size:12.5px;color:var(--wc);font-weight:600;text-align:center;padding:10px;border:2px dashed color-mix(in srgb,var(--wc) 45%,#fff);border-radius:10px}
+  .ws{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--wc);color:#fff;font-size:10.5px;font-weight:700;flex:none}
+  .tway dl{display:flex;flex-direction:column;gap:4px}
+  .tway dl .r{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px}
+  .tway dl.spread{flex:1;gap:0;font-size:13px;line-height:1.45;margin-bottom:10px}
+  .tway dl.spread .r{flex:1;align-content:center;padding:8px 0;border-top:1px solid var(--line)}.tway dl.spread .r:first-child{border-top:0}
+  .tway dl.spread dt{margin-top:3px}
+  .tway dt{margin:1px 0 0;font-size:10.5px}.tway dd{margin:0}
+  .tpos{border:1px solid var(--line);border-radius:9px;overflow:hidden;font-size:12.5px}
+  .tp{border-top:1px solid var(--line);padding:6px 8px}.tp:first-child{border-top:0}
+  .tp.err{background:#fff5f5}
+  .tp .ph{display:flex;align-items:center;gap:7px}
+  .tp .ph i{font-style:normal;color:var(--wc);font-weight:700;width:12px;flex:none}
+  .tp .pn{flex:1;min-width:0;line-height:1.25}.tp .pn .rq{color:#d33}.tp .pn small{color:var(--muted);margin-left:4px}
+  .tp .st{flex:none;font-size:11px;color:var(--muted)}.tp.ok .st{color:#1b8a4b}
+  .pa{flex:none;border:1px solid color-mix(in srgb,var(--wc) 40%,#fff);background:color-mix(in srgb,var(--wc) 8%,#fff);color:var(--wc);border-radius:6px;font-weight:700;font-size:12px;padding:1px 7px;cursor:pointer;white-space:nowrap}
+  .pa:hover{background:color-mix(in srgb,var(--wc) 16%,#fff)}
+  .tp .fl{display:flex;align-items:center;gap:6px;margin:4px 0 0 19px;font-size:12px}
+  .tp .fl .nm{flex:1;min-width:0;overflow-wrap:anywhere}.tp .fl .nm small{color:var(--muted);margin-left:4px}
+  .tp .fl.att{margin-left:42px;color:var(--muted)}
+  .tp .x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 2px;flex:none}.tp .x:hover{color:#c62828}
+  .tp .pe{color:#c62828;font-size:11.5px;margin:3px 0 0 19px}
+  .tp .pt{margin:3px 0 0 19px;font-size:11.5px;color:var(--muted);display:flex;gap:5px;align-items:center}
+  .tp .ph2{margin:3px 0 0 19px;font-size:11.5px;background:var(--bg);border-radius:6px;padding:4px 7px}
+  .tway .go{display:flex}
+  .tclr{text-align:right;margin:2px 0 8px}
+  .tmake{width:100%;border:2px solid color-mix(in srgb,var(--wc) 45%,#fff);border-radius:10px;padding:12px;text-align:center;color:var(--muted);background:var(--panel);cursor:pointer;font:inherit;font-size:12.5px}
+  .tmake b{color:var(--wc)}
+  .tmake:hover:not(:disabled){background:color-mix(in srgb,var(--wc) 8%,#fff)}
+  .tmake:disabled{cursor:not-allowed;opacity:.5}
+  .tclear{border:0;background:none;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;padding:2px 6px}
+  .tclear:hover{color:var(--ink)}
+  #tdock{position:fixed;left:var(--side,0);right:0;bottom:0;z-index:8}
+  body:not(.tmode) #tdock,#tdock[hidden]{display:none}
+  #tdockBtn{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:48px;height:21px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;box-shadow:0 -3px 10px rgba(16,24,40,.12);clip-path:inset(-14px -14px 0 -14px);cursor:pointer}
+  #tdockBtn:hover{color:var(--ink)}
+  #tdockBtn[aria-expanded=true]{bottom:calc(100% - 1px)}#tdockBtn[aria-expanded=true] svg{transform:rotate(180deg)}
+  #tdockRow{display:flex;justify-content:center;overflow-x:clip;padding:12px 16px 14px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  #tdockRow[hidden]{display:none}
+  #tdockIn{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:26px;max-width:none}
+  #tdockIn>div{flex:none}
+  #tdockRow h4{margin:0 0 3px;font-size:12px;color:var(--ink);white-space:nowrap}
+  #tdockRow .big{font-size:28px;line-height:1.1;font-weight:700;color:var(--ink)}#tdockRow .good .big{color:#1b8a4b}
+  #tdockRow .txt{width:230px}#tdockRow .txt p{margin:0 0 5px}
+  #tdockRow .lg{display:flex;align-items:center;gap:7px;min-height:20px;white-space:nowrap}
+  #tdockRow .src{font-size:10.5px;font-weight:700;border-radius:4px;padding:0 6px;background:#eef0f4;color:var(--muted)}#tdockRow .src.our{background:#fff1d6;color:#8a5a00}
+  @media (max-width:900px){#tdock{left:46px}}
   @media (max-width:1150px){body.tmode>header{justify-content:space-between;align-items:center;padding-top:0}#tsw{position:static;transform:none}#ttitle{text-align:left}}
-  @media (max-width:800px){.tgrid,.tmeta,.tstat{grid-template-columns:1fr}#ttitle div{display:none}}
+  @container tv (max-width:760px){.tways,.tgrid{grid-template-columns:minmax(0,1fr)}.tmeta{grid-template-columns:1fr 1fr}}
+  @media (max-width:800px){.tgrid,.tmeta,.tstat,.tways{grid-template-columns:1fr}#ttitle div{display:none}}
   `;
   document.head.append(css);
   header.insertAdjacentHTML("beforeend", `<div id="ttitle"><b>TRM контейнер</b><div>сборка и разбор комплекта для заявки на САГР</div></div>
@@ -359,35 +420,35 @@
   hidden.innerHTML = `<input type="file" id="tin"><input type="file" id="tinAll" multiple><input type="file" id="tinVed" accept=".zip"><input type="file" id="tinParse" accept=".zip,.trm">`;
   body.append(hidden);
 
-  function fileRow(f, rm, sub){ return `<div class="tf"><div class="nm">${esc(f.name)}<small>${sub} · ${kb(f.size)}</small></div><button class="x" type="button" data-rm="${rm}" aria-label="Убрать файл">×</button></div>`; }
-  function slotCard(s, err){
-    const f = S.files[s.id], e = err.e[s.id];
-    const title = f.length && s.multi ? `${esc(f[0].name)}${f.length > 1 ? " +" + (f.length - 1) : ""}` : esc(s.multi ? `${s.label}.ifc/.ifczip` : s.file);
-    let h = `<div class="tcard${e ? " err" : ""}"><h4><i>${s.order}</i><span>${title}${s.req ? ' <span class="rq">*</span>' : ""}</span></h4>`;
-    if (s.multi && f.length) h += `<p class="nt">${esc(s.label)}</p>`;
-    if (s.note) h += `<p class="nt">${esc(s.note)}</p>`;
-    if (s.toggle){
-      h += `<label class="ttog"><input type="checkbox" data-tog="${s.id}"${S.tog[s.id] ? " checked" : ""}>${esc(s.toggle)}</label>`;
-      if (S.tog[s.id]) h += `<div class="thelp">${esc(s.help)}</div>`;
-    }
+  const WAYS = {1: "#d07a1f", 2: "#7b57c9", 3: "#1f8a8a"};   // цвет способа загрузки
+  const way = n => n ? `<span class="ws" style="--wc:${WAYS[n]}" title="загружен способом ${n}">${n}</span>` : "";
+  const fl = (f, rm, cls) => `<div class="fl${cls ? " " + cls : ""}">${way(f._way)}<span class="nm">${esc(f.name)}<small>${kb(f.size)}</small></span><button class="x" type="button" data-rm="${rm}" aria-label="Убрать файл" title="Убрать">×</button></div>`;
+  function posRow(s, err){
+    const f = S.files[s.id], e = err.e[s.id], fmt = s.multi ? ".ifc/.ifczip" : ".xml";
+    const st = e ? "" : f.length ? (s.multi ? `${f.length} шт.` : "есть") : s.req ? "нет" : "не обяз.";
+    let h = `<div class="tp${e ? " err" : f.length ? " ok" : ""}"><div class="ph"><i>${s.order}</i>
+      <span class="pn"${s.note ? ` title="${esc(s.note)}"` : ""}>${esc(s.label)}${s.req ? '<span class="rq">*</span>' : ""}<small>${fmt}</small></span>
+      <span class="st">${st}</span><button class="pa" type="button" data-pick="${s.id}" title="${f.length && !s.multi ? "Заменить файл" : "Загрузить"}">${f.length && !s.multi ? "↻" : "+"}</button></div>`;
     f.forEach((x, i) => {
-      h += fileRow(x, `${s.id}:${i}`, "Исходный файл");
+      h += fl(x, `${s.id}:${i}`);
       if (s.trm){
-        const a = S.att[i] || [];
-        h += `<div class="tatt">${a.map((z, j) => fileRow(z, `att:${i}:${j}`, "Вложение к IFC")).join("")}
-          <div class="row"><span>Чертежи TRM для модели ${esc(base(x.name))}<br><small>выгружаются плагином «Якорь IFC» из САПР</small></span><button class="tbtn" type="button" data-att="${i}">Загрузить TRM</button></div></div>`;
+        (S.att[i] || []).forEach((z, j) => { h += fl(z, `att:${i}:${j}`, "att"); });
+        h += `<div class="fl att"><span class="nm">чертежи «Якоря» к этой модели</span><button class="pa" type="button" data-att="${i}" title="Загрузить ZIP чертежей">+ ZIP</button></div>`;
       }
     });
-    if (e) h += `<div class="terr">${esc(e)}</div>`;
-    h += `<div style="margin-top:6px"><button class="tbtn" type="button" data-pick="${s.id}">${f.length && s.multi ? "Загрузить ещё" : "Загрузить"}</button></div></div>`;
-    return h;
+    if (e) h += `<div class="pe">${esc(e)}</div>`;
+    if (s.toggle && !f.length){
+      h += `<label class="pt"><input type="checkbox" data-tog="${s.id}"${S.tog[s.id] ? " checked" : ""}>${esc(s.toggle.toLowerCase())}</label>`;
+      if (S.tog[s.id]) h += `<div class="ph2">${esc(s.help)}</div>`;
+    }
+    return h + `</div>`;
   }
+  const MAKE_OK = "архив собирается в браузере, файлы никуда не уходят", MAKE_NO = "загрузите обязательные позиции";
   function buildView(){
-    const err = errors(), st = stats(err), m = S.meta;
+    const err = errors(), m = S.meta;
+    const w = (n, title, src, dl, act) => `<div class="tway" style="--wc:${WAYS[n]}"><h4><span class="n">${n}</span>${title}</h4>
+      <dl class="${n < 3 ? "spread" : ""}">${dl.map(([k, v]) => `<div class="r"><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><div class="act">${act}</div></div>`;
     return `<div class="tw"><h2>Состав материалов</h2>
-      <div class="tstat"><div><small>Позиций в комплекте</small><b>${SLOTS.length}</b><small>по перечню для САГР</small></div>
-        <div><small>Заполнено позиций</small><b>${st.filled}</b><small>файлов выбрано: ${st.total}</small></div>
-        <div class="${st.pct === 100 ? "good" : ""}"><small>Готовность к выгрузке</small><b>${st.pct}%</b><small>все обязательные файлы и форматы</small></div></div>
       <div class="tmeta">
         <label>УИН<input data-m="uin" value="${esc(m.uin)}" placeholder="УИН объекта" aria-invalid="${!!err.m.uin}"></label>
         <label>Объект<input data-m="project" value="${esc(m.project)}" placeholder="название объекта"></label>
@@ -395,17 +456,53 @@
         <label>Комплект<input data-m="pack" value="${esc(m.pack)}" aria-invalid="${!!err.m.pack}"></label>
         <div class="hint">В сервисе объект и организация подтягиваются по УИН из реестра строек. Здесь вводятся руками: реестр открыт только для их сайта. ${err.m.uin ? `<span class="terr">${err.m.uin}</span>` : ""}</div>
       </div>
-      <h3>Файлы комплекта</h3>
-      <div class="nt" style="font-size:12.5px;color:var(--muted)">Позиции со * обязательны. Имена IFC/IFCZIP проверяются по правилам ЦИМ: 5 частей через «_».</div>
-      <div class="tbar"><button class="tbtn" type="button" data-act="ved">Загрузить архив ведомости ЦИМ</button><button class="tbtn" type="button" data-act="toparse">Разобрать архив TRM</button>
-        <button class="tbtn" type="button" data-act="clear">Очистить</button></div>
-      <div class="tdrop" data-act="all"><b>Положить всё разом</b><span class="our">наше дополнение</span><br>Перетащите сюда модели, чертежи из «Якоря», ведомость и ТЭП: раздел модели берётся из имени, чертежи находят свою модель по одинаковому имени.</div>
+      <h3>Три способа загрузить файлы</h3>
+      <div class="nt" style="font-size:12.5px;color:var(--muted)">Все три заполняют одни и те же шесть позиций, они в третьей колонке. Способы можно сочетать: например, разложить архив ведомости, а ТЭП добавить вручную. Цифра в кружке у файла показывает, каким способом он загружен.</div>
+      <div class="tways">
+        ${w(1, "Всё разом", "наше дополнение", [
+          ["Вход", "отдельные файлы пачкой: модели, ZIP чертежей «Якоря», ведомость, ТЭП"],
+          ["Куда", "по имени файла: раздел модели (АР, ПС, БиО, БФ) из имени; XML с <code>NameAGR</code> → ведомость, другой XML → ТЭП; ZIP → к модели АР с тем же именем"],
+          ["Ведомость", "не читает"],
+          ["Загруженное", "добавляет к нему"]],
+          `<div class="tdrop" data-act="all"><b>Перетащите файлы</b><br>или нажмите, чтобы выбрать</div>`)}
+        ${w(2, "Из архива ведомости ЦИМ", "как в сервисе", [
+          ["Вход", "один ZIP из сервиса ведомости ЦИМ (может быть и TRM): ведомость, модели, чертежи"],
+          ["Куда", "по строкам ведомости: <code>Identifier</code> → позиция, <code>NameTRM</code> → чертежи к модели АР"],
+          ["Ведомость", "главная: берёт только модели из неё, лишние файлы пропускает, о недостающих предупреждает"],
+          ["Загруженное", "заменяет, кроме ТЭП; ТЭП из архива не берёт"]],
+          `<div class="tdrop" data-act="ved"><b>Перетащите ZIP</b><br>или нажмите, чтобы выбрать</div>`)}
+        ${w(3, "Вручную по позициям", "как в сервисе", [
+          ["Вход", "файлы по одному: «+» у позиции"],
+          ["Проверка", "расширение и имя IFC (5 частей через «_»); * обязательные"]],
+          `<div class="tpos">${SLOTS.map(s => posRow(s, err)).join("")}</div>
+          <div class="tclr"><button class="tclear" type="button" data-act="clear" title="Убрать все загруженные файлы из шести позиций, поля сверху остаются">очистить позиции</button></div>
+          <div class="go"><button class="tmake" type="button" data-act="build"${err.ok && !S.busy ? "" : " disabled"}><b>${S.busy ? "Формирование…" : "Сформировать TRM контейнер"}</b><br><span class="sub">${err.ok ? MAKE_OK : MAKE_NO}</span></button></div>`)}
+      </div>
       ${S.msg ? `<div class="tmsg">${esc(S.msg)}</div>` : ""}
-      <div class="tgrid" style="margin-top:12px">${SLOTS.map(s => slotCard(s, err)).join("")}</div>
       ${S.err ? `<div class="terr">${esc(S.err)}</div>` : ""}
-      <div class="tfoot"><span class="nt" style="font-size:12.5px;color:var(--muted)">Архив собирается в браузере, файлы никуда не отправляются.</span>
-        <button class="tbtn main" type="button" data-act="build"${err.ok && !S.busy ? "" : " disabled"}>${S.busy ? "Формирование…" : "Сформировать TRM контейнер"}</button></div></div>`;
+      </div>`;
   }
+  function dockView(){
+    const err = errors(), st = stats(err);
+    return `<div id="tdockIn">
+      <div><h4>Позиций в комплекте</h4><div class="big">${SLOTS.length}</div>по перечню для САГР</div>
+      <div><h4>Заполнено позиций</h4><div class="big">${st.filled}</div>файлов выбрано: ${st.total}</div>
+      <div class="pct${st.pct === 100 ? " good" : ""}"><h4>Готовность к выгрузке</h4><div class="big">${st.pct}%</div>обязательные файлы и форматы</div>
+      <div class="txt"><h4>Как считается готовность</h4><p>Четыре обязательные позиции (ведомость, ЦИМ ПС, ЦИМ АР с чертежами, ТЭП) и поле «Комплект», каждая по 20%. Позиция засчитывается, если файл есть и формат и имя верные.</p></div>
+      <div><h4>Способ загрузки</h4>${[1, 2, 3].map(n => `<div class="lg">${way(n)} ${["всё разом", "архив ведомости", "вручную"][n - 1]} <span class="src${n === 1 ? " our" : ""}">${n === 1 ? "наше дополнение" : "как в сервисе"}</span></div>`).join("")}</div>
+    </div>`;
+  }
+  const dock = document.createElement("div"); dock.id = "tdock";
+  dock.innerHTML = `<button id="tdockBtn" type="button" aria-label="Сводка по комплекту" title="Сводка по комплекту" aria-expanded="false" aria-controls="tdockRow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7l6-6 6 6"/></svg></button><div id="tdockRow" hidden></div>`;
+  document.body.append(dock);
+  function dockFit(){   // как подвал остальных модулей: в узком окне строка уменьшается до 60%, дальше края обрезаются
+    const row = dock.querySelector("#tdockRow"), inn = dock.querySelector("#tdockIn");
+    if (inn && !row.hidden){ inn.style.zoom = 1; const k = (row.clientWidth - 32) / inn.scrollWidth; inn.style.zoom = k < 1 ? Math.max(0.6, k) : 1; }
+    document.documentElement.style.setProperty("--tdock", row.offsetHeight + "px");
+  }
+  function dockRender(){ dock.hidden = S.view !== "build"; dock.querySelector("#tdockRow").innerHTML = dockView(); dockFit(); }
+  dock.querySelector("#tdockBtn").onclick = () => { const r = dock.querySelector("#tdockRow"); r.hidden = !r.hidden; dock.querySelector("#tdockBtn").setAttribute("aria-expanded", !r.hidden); dockFit(); };
+  addEventListener("resize", dockFit);
   function docRows(p, path){
     return p.docs.map((d, i) => {
       const k = `${path}.${i}`, child = p.children[i];
@@ -474,8 +571,10 @@
   }
   function render(keep){
     const top = view.scrollTop;
+    view.classList.toggle("build", S.view === "build");
     view.innerHTML = S.view === "parse" ? parseView() : S.view === "about" ? aboutView() : buildView();
     $("tsw").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.view));
+    dockRender();
     if (keep) view.scrollTop = top; else view.scrollTop = 0;
     history.replaceState(null, "", `#trm-${S.view}`);
   }
@@ -493,15 +592,16 @@
   }
   $("tin").onchange = e => {
     const list = [...e.target.files]; if (!list.length) return;
+    list.forEach(f => f._way = 3);
     S.msg = ""; S.err = "";
     if (pickFor.att != null) (S.att[pickFor.att] = S.att[pickFor.att] || []).push(...list); else addTo(pickFor.slot, list);
     render(true);
   };
   const runAll = async list => { const r = await dropAll(list); S.msg = [r.out.length ? "Разложено:\n" + r.out.join("\n") : "", r.left.length ? "Не разложено:\n" + r.left.join("\n") : ""].filter(Boolean).join("\n\n"); S.err = ""; render(true); };
   $("tinAll").onchange = e => { const l = [...e.target.files]; if (l.length) runAll(l); };
-  $("tinVed").onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    S.msg = "Импортируем…"; render(true);
+  $("tinVed").onchange = e => { const f = e.target.files[0]; if (f) importVed(f); };
+  async function importVed(f){
+    S.err = ""; S.msg = "Импортируем…"; render(true);
     try { S.msg = await importStatement(f); } catch (x){ S.msg = ""; S.err = x.message || "Не удалось импортировать архив ведомости ЦИМ."; }
     render(true);
   };
@@ -554,7 +654,8 @@
     S.meta[k] = e.target.value;
     const err = errors(), st = stats(err), btn = view.querySelector('[data-act="build"]');
     if (btn) btn.disabled = !err.ok || S.busy;
-    const pct = view.querySelector(".tstat div:last-child"); if (pct){ pct.className = st.pct === 100 ? "good" : ""; pct.querySelector("b").textContent = st.pct + "%"; }
+    const sub = btn && btn.querySelector(".sub"); if (sub) sub.textContent = err.ok ? MAKE_OK : MAKE_NO;
+    dockRender(); void st;
     e.target.setAttribute("aria-invalid", !!err.m[k]);
   });
   view.addEventListener("dragover", e => { const z = e.target.closest(".tdrop"); if (z){ e.preventDefault(); z.classList.add("over"); } });
@@ -563,7 +664,7 @@
     const z = e.target.closest(".tdrop"); if (!z) return;
     e.preventDefault(); z.classList.remove("over");
     const l = [...e.dataTransfer.files]; if (!l.length) return;
-    if (z.dataset.act === "parse") openParse(l[0]); else runAll(l);
+    if (z.dataset.act === "parse") openParse(l[0]); else if (z.dataset.act === "ved") importVed(l[0]); else runAll(l);
   });
 
   addEventListener("modulechange", e => { const on = e.detail === "trm"; if (on !== S.on) turn(on); });
