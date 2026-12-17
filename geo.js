@@ -10,7 +10,7 @@
   const TABS_PDF = [["sections","Разделы СТО"],["checks","Проверки"],["crit","Критерии"]];
   const HEAD = {geo:["Транспорт (СТО): GeoJSON","исходные данные, схема и проверки"], pdf:["Транспорт (СТО): PDF","разделы, проверки и критерии"]};
   const hash = (window.FIRST_HASH || location.hash).match(/^#(geo|pdf)-(map|src|scheme|checks|sections|crit)(?:-(cards|graph|table))?$/);
-  const S = {on:false, mode:hash && hash[1] === "pdf" ? "pdf" : "geo", tab:hash && hash[1] === "geo" ? hash[2] : "src", ptab:hash && hash[1] === "pdf" ? hash[2] : "sections", hidden:new Set(["heritage","szz","bus_routes"]), base:"none", users:[], src:true, srcOff:false, d3:false, view:(hash && hash[3]) || "cards", light:true, site:true, sel:null};
+  const S = {on:false, mode:hash && hash[1] === "pdf" ? "pdf" : "geo", tab:hash && hash[1] === "geo" ? hash[2] : "src", ptab:hash && hash[1] === "pdf" ? hash[2] : "sections", hidden:new Set(["heritage","szz","bus_routes","a_bus","a_lanes","a_metro_lines","a_metro_st","a_parks","a_tram_ring","a_tram_stop","a_mono","a_access"]), base:"none", users:[], src:true, srcOff:false, d3:false, view:(hash && hash[3]) || "cards", light:true, site:true, sel:null};
   let D, G, map, loading;
 
   const css = document.createElement("style");
@@ -50,21 +50,17 @@
   .gf button{flex:none;border:0;background:none;border-radius:6px;width:24px;height:24px;font-size:17px;line-height:1;color:#6b7280;cursor:pointer}
   .gf button:hover{background:#f1f2f5;color:#c2334d}
   #gdockRow{display:flex;justify-content:center;overflow-x:clip;padding:12px 0 14px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
-  #gdockIn{display:flex;flex:0 0 auto;width:max-content;align-items:flex-start;gap:30px}
-  #gdockIn>div{flex:0 0 auto}
-  #gdockRow.wrapped #gdockIn{flex-wrap:wrap;width:auto;flex:1 1 auto;justify-content:center;gap:14px 24px;padding:0 12px;max-height:44vh;overflow:auto}
+  #gdockIn{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,220px));justify-content:center;align-items:start;gap:14px 30px;width:100%;max-width:1200px;padding:0 16px;max-height:44vh;overflow:auto}
   #gdockRow label{display:flex;gap:7px;align-items:flex-start;min-height:20px;margin-bottom:2px;cursor:pointer;line-height:1.35}
   #gdockRow label input{margin:1px 0 0;cursor:pointer}
   #gdockRow label i{width:11px;height:11px;border-radius:3px;flex:none;margin-top:2px}
   #gdockRow label img{width:16px;height:16px;flex:none;margin:0 -2.5px}
   #gdockRow label span{flex:1}
-  #gdockRow .layers{width:190px}
+  #gdockRow .layers{min-width:0}
   #gdockRow .layers h4+label{margin-top:0}
   #gdockRow .layers h4:not(:first-child){margin-top:9px}
-  #gdockRow .missing{width:200px}
   #gdockRow .miss{position:relative;padding-left:10px;margin-bottom:3px;line-height:1.35}
   #gdockRow .miss::before{content:"";position:absolute;left:0;top:6px;width:4px;height:4px;border-radius:50%;background:#c3c8d2}
-  #gdockRow .txt{width:220px}
   #gdockRow .links{width:220px}
   #gdockRow .links .li{white-space:normal;line-height:1.35;margin-bottom:3px}
   #gmap .maplibregl-ctrl-bottom-right,#gmap .maplibregl-ctrl-bottom-left{bottom:var(--gdock,0px)}
@@ -79,6 +75,7 @@
   #gdoc .wrap{max-width:1080px;margin:0 auto}
   #gdoc h2{margin:0 0 4px;font-size:19px}
   #gdoc h3{margin:26px 0 4px;font-size:15px;color:var(--mc)}
+  #gdoc svg.pack{display:block;width:100%;max-width:780px;margin:10px 0 4px}
   #gdoc p.lead{margin:0 0 6px;color:var(--muted);font-size:13px;max-width:820px}
   .gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-top:10px;align-items:start}
   .gcard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:13px}
@@ -103,6 +100,10 @@
   #gchecks #gdoc{padding-top:14px}
   #gchecks .lane h2{margin:0 0 3px}
   #gchecks .wrap h3:first-child{margin-top:4px}
+  a.dl{color:var(--mc);text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+  a.dl span{opacity:.75}
+  a.dl:hover{text-decoration:underline}
+  #gchecks .lane h2{font-size:13px}
   .gnote{text-align:center;margin:22px auto 0!important}
   #gg{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none}
   #ggw{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -147,13 +148,6 @@
   const dockVar = () => document.documentElement.style.setProperty("--gdock", $("gdockRow").offsetHeight + "px");
   // подвал уменьшается вместе с окном, как у IFC-чекера; если пришлось бы мельчить сильнее 0,6, столбики переносятся
   function dockFit(){
-    const box = $("gdockRow"), row = $("gdockIn");
-    if (row && box.clientWidth){
-      box.classList.remove("wrapped"); row.style.zoom = 1;
-      const k = (box.clientWidth - 32) / row.getBoundingClientRect().width;
-      if (k >= .6) row.style.zoom = Math.min(1, k);
-      else box.classList.add("wrapped");
-    }
     dockVar();
   }
   new ResizeObserver(() => { if (S.on) dockFit(); }).observe(view);
@@ -167,7 +161,7 @@
   function load(){
     if (loading) return loading;
     const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://unpkg.com/maplibre-gl@5.17.0/dist/maplibre-gl.css"; document.head.append(l);
-    loading = Promise.all([add("data-sto.js?v=d643bf6d"), add("data-sto-geo.js?v=85ca4356"),
+    loading = Promise.all([add("data-sto.js?v=87985c67"), add("data-sto-geo.js?v=60607cd9"),
       add("https://unpkg.com/maplibre-gl@5.17.0/dist/maplibre-gl.js"), add("https://unpkg.com/proj4@2.15.0/dist/proj4.js")])
       .then(() => { D = window.STO; G = window.STO_GEO; proj4.defs("MSK77", G.proj4); });
     return loading;
@@ -314,13 +308,12 @@
   function list(){
     const item = l => `<label><input type="checkbox" data-l="${l.id}"${S.hidden.has(l.id) ? "" : " checked"}>${ICONS[l.id] ? `<img src="${ICONS[l.id].src}" alt="">` : `<i style="background:${l.color}${l.color === "#ffffff" ? ";box-shadow:inset 0 0 0 1.5px #6b7280" : ""}"></i>`}
       <span>${esc(l.title)}</span><small>${l.features.length}</small></label>`;
-    const groups = [...new Set(G.layers.map(l => l.group))];
+    const groups = [...new Set(G.layers.filter(l => l.features.length).map(l => l.group))];
     const d3 = `<label><input type="checkbox" data-3d${S.d3 ? " checked" : ""}><i style="background:#e3f3fd;box-shadow:inset 0 0 0 1.5px #8fb4cc"></i><span>Объёмные здания (3D, по OpenStreetMap)</span></label>`;
     const site = `<label><input type="checkbox" data-site${S.site ? " checked" : ""}><i style="background:#fff;box-shadow:inset 0 0 0 3px #e0141e"></i><span>Участок проектирования: ${siteFound().length} из ${SITE.length} участков</span></label>`;
     const block = g => `<h4>${g}</h4>` + (g === "Земля и здания" && S.src ? site : "") + G.layers.filter(l => S.src && l.group === g && l.features.length).map(item).join("") + (g === "Земля и здания" ? d3 : "");
     const light = `<h4>Подложка</h4><label><input type="checkbox" data-light${S.light ? " checked" : ""}><i style="background:#fff;box-shadow:inset 0 0 0 1.5px #c3c8d2"></i><span>Высветлить карту и спутник</span></label>`;
-    $("gdockRow").innerHTML = `<div id="gdockIn"><div class="layers">${block(groups[0])}${light}${S.users.length ? `<h4>Ваши файлы</h4>${S.users.map(item).join("")}` : ""}</div>`
-      + `<div class="layers">${groups.slice(1).map(block).join("")}</div>`
+    $("gdockRow").innerHTML = `<div id="gdockIn">${groups.map(g => `<div class="layers">${block(g)}</div>`).join("")}<div class="layers">${light}${S.users.length ? `<h4>Ваши файлы</h4>${S.users.map(item).join("")}` : ""}</div>`
       + `<div class="missing"><h4>Нет в присланных данных</h4>${D.missing.map(t => `<div class="miss">${esc(t)}</div>`).join("")}</div>`
       + `<div class="txt"><h4>Пример территории</h4><p>Участок на 4-й Магистральной и буфер 800 м. Пунктир это граница выдачи.</p><p>Пересчёт в МСК-77 тот же, что в нашем чекере. Для официальных расчётов нужны параметры из выдачи ДГП.</p></div></div>`;
     $("gdock").hidden = false; dockFit();
@@ -420,13 +413,47 @@
     <table><tr><th>поле</th><th>что это</th><th>обяз.</th></tr>${l.fields.map(([n,t,r,d]) => `<tr><td class="n"><code>${esc(n)}</code><br><code>${t}</code></td><td>${esc(d)}</td><td>${esc(r)}</td></tr>`).join("")}</table></details></div>`;
   const groups = ids => ids.map(id => { const g = D.groups.find(q => q.id === id), ls = D.layers.filter(l => l.group === id);
     return `<h3>${g.title} (${ls.length})</h3><p class="lead">${esc(g.desc)} Заполняет: ${esc(g.who)}.</p><div class="gcards">${ls.map(card).join("")}</div>`; }).join("");
-  const doc = html => { view.innerHTML = `<div id="gdoc"><div class="wrap">${html}<p class="lead" style="margin-top:28px">Черновик для обсуждения, ${D.meta.date}. Не согласован и не является нормативным документом.</p></div></div>`; };
+  const DL = {src:["1. Требования к исходным данным для разработки раздела СТО.docx","Требования к исходным данным"],
+    scheme:["2. Требования к подготовке раздела СТО.docx","Требования к подготовке раздела СТО"],
+    checks:["3. Функциональные требования к проверкам раздела СТО.docx","Функциональные требования к проверкам"]};
+  const draftLink = (k, label) => { const [f, n] = DL[k]; return `<a class="dl" href="${encodeURI("docs/" + f)}" download="${f}" title="Скачать Word: ${n}">${label}<span> · скачать Word (.docx)</span></a>`; };
+  const doc = (html, k) => { view.innerHTML = `<div id="gdoc"><div class="wrap">${html}<p class="lead" style="margin-top:28px">${k ? draftLink(k, `Черновик для обсуждения, ${D.meta.date}`) : `Черновик для обсуждения, ${D.meta.date}`}. Не согласован и не является нормативным документом.</p></div></div>`; };
   const srcTab = () => doc(`<h2>Требования к исходным данным для разработки схемы транспортного обслуживания</h2>
     <p class="lead">Что ДГП выдаёт проектировщику по постановлению № 3360-ПП и с какими атрибутами. Без этого нечем проверить присланную схему.</p>
     <h3>Общие условия выдачи</h3><ol class="rq">${D.sourceReqs.map(r => `<li><b>${r.n}</b>${esc(r.text)}</li>`).join("")}</ol>
-    ${groups(["meta","source"])}`);
+    ${groups(["meta","source"])}`, "src");
+  // как материалы раздела лежат в заявке: геопакет и вложенный контейнер со ссылкой из реестра
+  const packDiagram = () => `<h3>Как раздел лежит в заявке</h3>
+    <p class="lead">Геопакет несёт всё, что можно записать слоями и таблицами. Пояснительная записка и другие документы, которые в геопакет не зашить или нерационально, лежат во вложенном контейнере, а в геопакете остаётся реестр со ссылками на них. Это направление для обсуждения, оно ещё не утверждено.</p>
+    <svg viewBox="0 0 780 262" class="pack" role="img" aria-label="Контейнер заявки: геопакет СТО и вложенный контейнер с документами">
+      <defs><marker id="pk" viewBox="0 -4 8 8" refX="8" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,-4L8,0L0,4Z" fill="#9a6412"/></marker></defs>
+      <rect x="4" y="4" width="772" height="254" rx="14" fill="#f7f8fb" stroke="#b9c0cf" stroke-width="1.5"/>
+      <text x="22" y="28" font-size="13" font-weight="700" fill="#3b4a8f">Контейнер TRM заявки</text>
+      <text x="22" y="46" font-size="11" fill="#6b7280">архив заявки с описью info.xml</text>
+      <rect x="22" y="62" width="352" height="180" rx="10" fill="#fff" stroke="#12a57a" stroke-width="1.8"/>
+      <text x="38" y="86" font-size="13" font-weight="700" fill="#0b6e52">Геопакет СТО</text>
+      <text x="38" y="104" font-size="11" fill="#6b7280">слои и таблицы, одна система координат</text>
+      <g font-size="11.5" fill="#1d2330">
+        <rect x="38" y="116" width="158" height="26" rx="6" fill="#e8f6f1"/><text x="48" y="133">Проектная схема</text>
+        <rect x="204" y="116" width="154" height="26" rx="6" fill="#e8f6f1"/><text x="214" y="133">Схемы нагрузки</text>
+        <rect x="38" y="150" width="158" height="26" rx="6" fill="#e8f6f1"/><text x="48" y="167">Расчёты (таблицы)</text>
+        <rect x="204" y="150" width="154" height="26" rx="6" fill="#e8f6f1"/><text x="214" y="167">Служебные слои</text>
+        <rect x="38" y="190" width="320" height="38" rx="6" fill="#fdf3e1" stroke="#d99400" stroke-width="1.4"/>
+        <text x="48" y="206" font-weight="700" fill="#8a5a00">Реестр материалов</text>
+        <text x="48" y="221" font-size="10.5" fill="#6b7280">раздел СТО, вид, номер и дата, контейнер, путь, контрольная сумма</text></g>
+      <rect x="430" y="62" width="330" height="180" rx="10" fill="#fff" stroke="#9a6412" stroke-width="1.8" stroke-dasharray="6 4"/>
+      <text x="446" y="86" font-size="13" font-weight="700" fill="#8a5a00">Вложенный контейнер TRM</text>
+      <text x="446" y="104" font-size="11" fill="#6b7280">сопутствующие документы, своя опись</text>
+      <g font-size="11.5" fill="#1d2330">
+        <rect x="446" y="116" width="298" height="24" rx="6" fill="#faf1de"/><text x="456" y="132">Пояснительная записка и её части (П-1…П-9)</text>
+        <rect x="446" y="146" width="298" height="24" rx="6" fill="#faf1de"/><text x="456" y="162">ППТ, межевание, выписки программы, письма</text>
+        <rect x="446" y="176" width="298" height="24" rx="6" fill="#faf1de"/><text x="456" y="192">Поперечные профили, фотофиксация</text>
+        <rect x="446" y="206" width="298" height="24" rx="6" fill="#faf1de"/><text x="456" y="222">Приложения и согласования</text></g>
+      <path d="M358 209 H430" stroke="#9a6412" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#pk)"/>
+      <text x="394" y="201" font-size="10.5" fill="#8a5a00" text-anchor="middle">ссылки</text>
+    </svg>`;
   const schemeTab = () => doc(`<h2>Требования к разделу «Схема транспортного обслуживания»</h2>
-    <p class="lead">Что проектировщик возвращает в пакете: проектные объекты, схемы нагрузки и расчётные таблицы.</p>${groups(["scheme","load","calc"])}${secTable(false)}`);
+    <p class="lead">Что проектировщик возвращает в пакете: проектные объекты, схемы нагрузки, расчётные таблицы и реестр сопутствующих материалов.</p>${packDiagram()}${groups(["scheme","load","calc","docs"])}${secTable(false)}`, "scheme");
   /* ---------- проверки: карточки, граф, таблицы ---------- */
   // Оформление карточек и блоков графа то же, что у IFC-чекера (классы .lanes, .card, .node из index.html).
   const PILL = {PDF:["том СТО и буклет","#d08a12"], "ГЕО":["геоданные: пакет GeoPackage","#12a57a"], IFC:["модель ЦИМ","#5b5fd6"], XML:["ведомость ТЭП","#a855c8"]};
@@ -465,7 +492,7 @@
     $("gdockRow").innerHTML = `<div id="gdockIn">` + col("Стадии", D.stages.map(([,n,c]) => `<div class="li"><i class="sw" style="background:${c}"></i>${esc(n)}</div>`).join(""))
       + col("Какие данные нужны", Object.entries(PILL).filter(([k]) => k !== "PDF").map(([k,[n,c]]) => `<div class="li"><i class="pill" style="--c:${c}">${k}</i>${n}</div>`).join(""))
       + (v === "graph" ? col("Связи", Object.entries(EK).map(([k,[n,full]]) => `<div class="li"><i class="ln ${k}"></i>${n}: ${full}</div>`).join(""), "links") : "")
-      + `<div class="txt"><h4>Проверки транспорта</h4><p>Черновик для обсуждения, ${D.meta.date}. Итоговое решение по каждой проверке остаётся за экспертом.</p><p>${v === "graph" ? "Щелчок по блоку открывает пункты, основания и слои." : "Щелчок по карточке показывает пункты проверки."}</p></div></div>`;
+      + `<div class="txt"><h4>Проверки транспорта</h4><p>${draftLink("checks", `Черновик для обсуждения, ${D.meta.date}`)}. Итоговое решение по каждой проверке остаётся за экспертом.</p><p>${v === "graph" ? "Щелчок по блоку открывает пункты, основания и слои." : "Щелчок по карточке показывает пункты проверки."}</p></div></div>`;
     $("gdock").hidden = false; dockFit();
   }
   // облачко вокруг выбранного блока, как в графе IFC-чекера
@@ -487,7 +514,7 @@
     const list = checkList(), v = S.view;
     view.innerHTML = `<div id="gchecks">
       ${v === "graph" ? `<div id="gg"><div id="ggw"></div><aside id="ggp" hidden></aside></div>` : `<div id="gdoc">${v === "cards" ? cardsView(list) : tableView()}
-        <p class="lead gnote">Черновик для обсуждения, ${D.meta.date}. Итоговое решение по каждой проверке остаётся за экспертом.</p></div>`}
+        <p class="lead gnote">${draftLink("checks", `Черновик для обсуждения, ${D.meta.date}`)}. Итоговое решение по каждой проверке остаётся за экспертом.</p></div>`}
     </div>`;
     legend(v);
     if (v === "cards"){
