@@ -39,13 +39,15 @@
   #gbm button,#gbase #gbcur{border:0;background:none;border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;line-height:normal;cursor:pointer;color:var(--ink);text-align:left;white-space:nowrap}
   #gbm button:hover,#gbase #gbcur:hover{background:#eceef2}
   #gbm button.on{font-weight:600;background:#f1f2f5}
-  #g3d,#gl{display:flex;border-left:1px solid #e3e5ea;padding-left:3px}
+  #g3d,#gl{display:flex}
+  #g3d,#gbase{border-left:1px solid #e3e5ea;padding-left:3px}
   #gl button[aria-pressed=true],#g3d button[aria-pressed=true]{background:#eceef2;color:var(--ink);font-weight:600}
   #g3d button,#gl button,#gfiles .btn{border:0;background:none;border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;line-height:normal;cursor:pointer;color:var(--muted);text-decoration:none;white-space:nowrap}
+  #gfiles #gpick{border-left:1px solid #e3e5ea;border-radius:0 6px 6px 0;margin-left:3px;padding-left:13px}
   #g3d button:hover,#gl button:hover,#gfiles .btn:hover{background:#eceef2;color:var(--ink)}
   #gmsg{text-align:left;background:#fff;border-radius:8px;padding:7px 10px;font-size:12px;color:var(--ink);box-shadow:0 1px 4px rgba(16,24,40,.18);max-width:340px}
   #gmsg:empty{display:none}
-  #gfl{position:absolute;left:4px;top:46px;padding:6px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-height:calc(100% - 130px);max-width:calc(100% - 80px);overflow-y:auto;overflow-x:hidden;pointer-events:none}
+  #gfl{position:absolute;left:4px;top:54px;padding:6px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-height:calc(100% - 130px);max-width:calc(100% - 80px);overflow-y:auto;overflow-x:hidden;pointer-events:none}
   #ggrp{position:absolute;right:0;top:0}
   .gf{pointer-events:auto;flex:none;display:flex;align-items:center;gap:8px;max-width:min(420px,70vw);background:#fff;border-radius:8px;padding:4px 4px 4px 10px;font-size:12px;color:var(--ink);box-shadow:0 1px 4px rgba(16,24,40,.18);cursor:pointer}
   .gf button.eye{width:22px;height:22px;margin:0 -5px 0 -6px;display:grid;place-items:center}
@@ -97,7 +99,7 @@
   #gmap .maplibregl-ctrl-bottom-right,#gmap .maplibregl-ctrl-bottom-left{bottom:var(--gdock,0px)}
   #gbr{position:absolute;right:10px;bottom:calc(10px + var(--gdock,0px));z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
   #gbr>*{pointer-events:auto}
-  #gcoord{background:rgba(255,255,255,.93);border-radius:8px;padding:6px 10px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);box-shadow:0 1px 4px rgba(16,24,40,.18)}
+  #gcoord{position:absolute;left:10px;bottom:calc(10px + var(--gdock,0px));z-index:6;pointer-events:none;background:rgba(255,255,255,.93);border-radius:8px;padding:6px 10px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);box-shadow:0 1px 4px rgba(16,24,40,.18)}
   #gbase button{border:0;background:none;border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:var(--muted)}
   #gbase button.on{background:#eceef2;color:var(--ink);font-weight:600}
   .gpop{font-size:12px;max-height:240px;overflow:auto}
@@ -370,7 +372,7 @@
     const mine = S.users.filter(u => !u.frame);
     $("gdockRow").innerHTML = `<div id="gdockIn"><div class="layers">${light}</div>`
       + `<div class="missing"><h4>Нет в присланных данных</h4>${D.missing.map(t => `<div class="miss">${esc(t)}</div>`).join("")}</div>`
-      + `<div class="txt"><h4>Пример территории</h4><p>Выдача 1 это пример: участок на 4-й Магистральной и буфер 800 м. Пунктир это граница выдачи.</p><p>Пересчёт в МСК-77 тот же, что в нашем чекере. Для официальных расчётов нужны параметры из выдачи ДГП.</p></div></div>`;
+      + `<div class="txt"><h4>Пример территории</h4><p>Первая выдача это пример: участок на 4-й Магистральной и буфер 800 м. Пунктир это граница выдачи.</p><p>Пересчёт в МСК-77 тот же, что в нашем чекере. Для официальных расчётов нужны параметры из выдачи ДГП.</p></div></div>`;
     $("gdock").hidden = false; dockFit(); renderPanel();
   }
   const boundsOf = l => { const b = new maplibregl.LngLatBounds(); l.features.forEach(f => eachPoint(f.geometry.coordinates, p => b.extend(p))); return b; };
@@ -393,6 +395,13 @@
   }
   // новое место выдачи: квадрат того же размера, что у примера (участок плюс буфер 800 м); на карте только рамка, данные из загруженных слоёв внутри неё считаются и скачиваются кнопкой ↓ на плашке
   let issueNo = 0;
+  // короткий уникальный код выдачи: 6 знаков без похожих (0/O, 1/I)
+  const usedIds = new Set();
+  function newId(){
+    const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s;
+    do { s = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => A[b % A.length]).join(""); } while (usedIds.has(s));
+    usedIds.add(s); return s;
+  }
   function pickIssue(on){
     S.pick = on; $("gpick").classList.toggle("on", on); map.getCanvas().style.cursor = on ? "crosshair" : "";
     say(on ? "Щёлкните по карте: вокруг точки построится выдача с буфером 800 м. Esc отменяет." : "");
@@ -428,7 +437,7 @@
   // выдача по умолчанию устроена так же, как все остальные: это «Выдача 1» из данных примера
   function defaultIssue(){
     const [w,s,e,n] = G.box;
-    return {id:"user0", title:"Выдача 1", color:FILE_COLORS[0], crs:"WGS 84", frame:G.box, center:proj4("WGS84", "MSK77", [(w + e) / 2, (s + n) / 2]), parts:mkParts(0, G.layers),
+    return {id:"user0", title:newId(), color:FILE_COLORS[0], crs:"WGS 84", frame:G.box, center:proj4("WGS84", "MSK77", [(w + e) / 2, (s + n) / 2]), parts:mkParts(0, G.layers),
       features:G.layers.flatMap(q => q.features.map(f => ({...f, properties:{layer:q.id, ...f.properties}}))), gpkg:"пилот_МСК77.gpkg", server:true};
   }
   function addIssue(l){
@@ -449,7 +458,7 @@
       try {
         const r = await fetch(`${api}/api/cut?lng=${ll.lng}&lat=${ll.lat}`); const d = await r.json(); if (d.error) throw new Error(d.error);
         const parts = mkParts(num, d.layers);
-        l = {id:"user" + num, title:"Выдача " + k, color, crs:"WGS 84", frame:d.box, center:proj4("WGS84", "MSK77", [ll.lng, ll.lat]), parts,
+        l = {id:"user" + num, title:newId(), color, crs:"WGS 84", frame:d.box, center:proj4("WGS84", "MSK77", [ll.lng, ll.lat]), parts,
           features:d.layers.flatMap(q => q.features.map(f => ({...f, properties:{layer:q.id, ...f.properties}}))),
           gpkg:`${api}/api/cut.gpkg?lng=${ll.lng}&lat=${ll.lat}`, server:true};
       } catch (e) { msg.textContent = "Сервер выдачи не ответил: " + e.message; issueNo--; fileNo--; return; }
@@ -459,10 +468,10 @@
       const inFrame = f => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; eachPoint(f.geometry.coordinates, p => { a = Math.min(a, p[0]); c = Math.max(c, p[0]); b = Math.min(b, p[1]); d = Math.max(d, p[1]); });
         return a <= frame[2] && c >= frame[0] && b <= frame[3] && d >= frame[1]; };
       const cutL = G.layers.map(q => ({...q, features:q.features.filter(inFrame).map(f => ({...f, properties:{layer:q.id, ...f.properties}}))}));
-      l = {id:"user" + num, title:"Выдача " + k, color, crs:"WGS 84", features:cutL.flatMap(q => q.features), parts:mkParts(num, cutL), frame, center:proj4("WGS84", "MSK77", [ll.lng, ll.lat])};
+      l = {id:"user" + num, title:newId(), color, crs:"WGS 84", features:cutL.flatMap(q => q.features), parts:mkParts(num, cutL), frame, center:proj4("WGS84", "MSK77", [ll.lng, ll.lat])};
     }
     S.users.push(l); addIssue(l); list(); files(); zoomTo(l);
-    msg.textContent = l.features.length ? "" : "В этой области в загруженных слоях данных нет. Откройте городские слои кнопкой «Открыть GeoJSON» и задайте место ещё раз.";
+    msg.textContent = l.features.length ? "" : "В этой области в загруженных слоях данных нет. Откройте городские слои кнопкой «Загрузить GeoJSON» и задайте место ещё раз.";
   }
   // «Выдача 1» открывается из пилотного фрагмента сразу, а когда отвечает сервис, заменяется полной: со всеми слоями ДГП
   async function upgradeDefault(){
@@ -518,15 +527,15 @@
   function mapTab(){
     if (!S.init){ S.init = true; S.users.unshift(defaultIssue()); fileNo = 1; issueNo = 1; }
     view.innerHTML = `<div id="gmapwrap"><div id="gmap"><div id="gmapc" style="position:absolute;inset:0"></div>
-      <div id="gbar"><div id="ggrp"><div id="gbase"><button type="button" id="gbcur" aria-haspopup="true" title="Подложка карты"></button>
-          <div id="gbm" hidden>${[["osm","Схема"],["sat","Спутник"],["none","Без подложки"]].map(([k,t]) => `<button type="button" data-b="${k}">${t}</button>`).join("")}</div></div>
+      <div id="gbar"><div id="ggrp"><div id="gl"><button type="button" aria-pressed="${!!S.panel}" title="Слои на карте">Слои</button></div>
           <div id="g3d"><button type="button" aria-pressed="${S.d3}" title="Объёмные здания, высоты из OpenStreetMap. В режиме 3D поворот и наклон правой кнопкой мыши; вернуться в плоский вид: кнопка 2D">${S.d3 ? "2D" : "3D здания"}</button></div>
-          <div id="gl"><button type="button" aria-pressed="${!!S.panel}" title="Слои на карте">Слои</button></div></div>
-        <div id="gfiles"><label class="btn" title="Открыть свой слой GeoJSON: WGS 84 или МСК-77">↑ Открыть GeoJSON<input type="file" id="gfile" accept=".geojson,.json" multiple hidden></label>
-          <button type="button" class="btn" id="gpick" title="Задать место выдачи: щёлкните точку на карте, вокруг неё построится такая же территория с буфером 800 м">⌖ Место выдачи</button></div></div>
+          <div id="gbase"><button type="button" id="gbcur" aria-haspopup="true" title="Подложка карты"></button>
+          <div id="gbm" hidden>${[["osm","Схема"],["sat","Спутник"],["none","Без подложки"]].map(([k,t]) => `<button type="button" data-b="${k}">${t}</button>`).join("")}</div></div></div>
+        <div id="gfiles"><label class="btn" title="Загрузить свой слой GeoJSON: WGS 84 или МСК-77">↑ Загрузить GeoJSON<input type="file" id="gfile" accept=".geojson,.json" multiple hidden></label>
+          <button type="button" class="btn" id="gpick" title="Задать место выдачи: щёлкните точку на карте, вокруг неё построится такая же территория с буфером 800 м">⌖ Указать место выдачи</button></div></div>
       <div id="gfl"></div>
       <div id="gpanel"${S.panel ? "" : " hidden"}></div>
-      <div id="gbr"><div id="gmsg"></div><div id="gcoord">наведите на карту</div></div></div></div>`;
+      <div id="gbr"><div id="gmsg"></div></div><div id="gcoord">наведите на карту</div></div></div>`;
     list(); drawMap(); upgradeDefault();
     $("gbase").onclick = e => { const b = e.target.closest("button"); if (!b) return;
       if (b.id === "gbcur") $("gbm").hidden = !$("gbm").hidden; else { setBase(b.dataset.b); $("gbm").hidden = true; } };
