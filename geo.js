@@ -69,6 +69,9 @@
   #gdockRow label img{width:16px;height:16px;flex:none;margin:0 -2.5px}
   #gdockRow label span{flex:1}
   #gdockRow .layers{min-width:0}
+  #gdockRow summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);margin:7px 0 2px}
+  #gdockRow summary small{font-weight:400}
+  #gdockRow details>label{margin-left:4px}
   #gdockRow .layers h4+label{margin-top:0}
   #gdockRow .layers h4:not(:first-child){margin-top:9px}
   #gdockRow .miss{position:relative;padding-left:10px;margin-bottom:3px;line-height:1.35}
@@ -203,12 +206,14 @@
   });
   const allLayers = () => [...G.layers, ...S.users, ...S.users.flatMap(u => u.parts || [])];
   const visible = id => !S.hidden.has(id) && !(S.srcOff && G.layers.some(l => l.id === id));
+  // слой выдачи виден, когда видна сама выдача и слой не выключен в подвале
+  const partVisible = l => l.parent ? visible(l.parent) && !S.hidden.has(l.id) : visible(l.id);
   const FILE_COLORS = ["#111827","#7c3aed","#ea580c","#0f766e","#be185d","#1d4ed8"];
   let fileNo = 0;
   const layerIds = id => [id+"-f", id+"-o", id+"-c", id+"-l", id+"-p", id+"-b"].filter(x => map.getLayer(x));
   function addLayer(l){
     map.addSource(l.id, {type:"geojson", data:fc(l.features)});
-    const bid = l.base || l.id, k = kinds(l), c = l.color, vis = {visibility:visible(l.id) ? "visible" : "none"};
+    const bid = l.base || l.id, k = kinds(l), c = l.color, vis = {visibility:partVisible(l) ? "visible" : "none"};
     if (k.Polygon){
       const fill = {buildings:.55, land:.04, szz:.1, heritage:.3}[bid] ?? .2;
       map.addLayer({id:l.id+"-f", type:"fill", source:l.id, filter:["==",["geometry-type"],"Polygon"], layout:vis, paint:{"fill-color":c, "fill-opacity":fill}});
@@ -278,7 +283,7 @@
     on ? S.hidden.delete(id) : S.hidden.add(id);
     layerIds(id).forEach(x => map.setLayoutProperty(x, "visibility", visible(id) ? "visible" : "none"));
     const u = S.users.find(l => l.id === id);
-    (u?.parts || []).forEach(pp => layerIds(pp.id).forEach(x => map.setLayoutProperty(x, "visibility", visible(id) ? "visible" : "none")));
+    (u?.parts || []).forEach(pp => layerIds(pp.id).forEach(x => map.setLayoutProperty(x, "visibility", partVisible(pp) ? "visible" : "none")));
     const box = $("gdockRow").querySelector(`[data-l="${id}"]`); if (box) box.checked = on;
     if (u) files();
   }
@@ -322,6 +327,17 @@
     });
     map.on("mousemove", ev => { if (map.isStyleLoaded()) map.getCanvas().style.cursor = S.pick ? "crosshair" : map.queryRenderedFeatures(ev.point, {layers:allLayers().flatMap(l => layerIds(l.id))}).length ? "pointer" : ""; });
   }
+  function showPart(pid, on){
+    on ? S.hidden.delete(pid) : S.hidden.add(pid);
+    const pp = S.users.flatMap(u => u.parts || []).find(q => q.id === pid); if (!pp) return;
+    layerIds(pid).forEach(x => map.setLayoutProperty(x, "visibility", partVisible(pp) ? "visible" : "none"));
+  }
+  function issueBlock(u){
+    const item = q => `<label><input type="checkbox" data-p="${q.id}"${S.hidden.has(q.id) ? "" : " checked"}><i style="background:${q.color}"></i><span>${esc(q.title)}</span><small>${q.features.length}</small></label>`;
+    const names = [...new Set(u.parts.map(q => q.group))];
+    return `<div class="layers"><h4>${esc(u.title)}: слои</h4>` + names.map(g => { const l = u.parts.filter(q => q.group === g);
+      return `<details${l.some(q => !S.hidden.has(q.id)) ? " open" : ""}><summary>${esc(g)} <small>${l.length}</small></summary>${l.map(item).join("")}</details>`; }).join("") + `</div>`;
+  }
   function list(){
     const item = l => `<label><input type="checkbox" data-l="${l.id}"${S.hidden.has(l.id) ? "" : " checked"}>${ICONS[l.id] ? `<img src="${ICONS[l.id].src}" alt="">` : `<i style="background:${l.color}${l.color === "#ffffff" ? ";box-shadow:inset 0 0 0 1.5px #6b7280" : ""}"></i>`}
       <span>${esc(l.title)}</span><small>${l.features.length}</small></label>`;
@@ -330,7 +346,7 @@
     const site = `<label><input type="checkbox" data-site${S.site ? " checked" : ""}><i style="background:#fff;box-shadow:inset 0 0 0 3px #e0141e"></i><span>Участок проектирования: ${siteFound().length} из ${SITE.length} участков</span></label>`;
     const block = g => `<h4>${g}</h4>` + (g === "Земля и здания" && S.src ? site : "") + G.layers.filter(l => S.src && l.group === g && l.features.length).map(item).join("") + (g === "Земля и здания" ? d3 : "");
     const light = `<h4>Подложка</h4><label><input type="checkbox" data-light${S.light ? " checked" : ""}><i style="background:#fff;box-shadow:inset 0 0 0 1.5px #c3c8d2"></i><span>Высветлить карту и спутник</span></label><div class="attr">Подложки: © OpenStreetMap; Esri, Maxar, Earthstar Geographics</div>`;
-    $("gdockRow").innerHTML = `<div id="gdockIn">${groups.map(g => `<div class="layers">${block(g)}</div>`).join("")}<div class="layers">${light}${S.users.length ? `<h4>Ваши файлы</h4>${S.users.map(item).join("")}` : ""}</div>`
+    $("gdockRow").innerHTML = `<div id="gdockIn">${groups.map(g => `<div class="layers">${block(g)}</div>`).join("")}<div class="layers">${light}${S.users.length ? `<h4>Ваши файлы</h4>${S.users.map(item).join("")}` : ""}</div>${S.users.filter(u => u.parts).map(issueBlock).join("")}`
       + `<div class="missing"><h4>Нет в присланных данных</h4>${D.missing.map(t => `<div class="miss">${esc(t)}</div>`).join("")}</div>`
       + `<div class="txt"><h4>Пример территории</h4><p>Участок на 4-й Магистральной и буфер 800 м. Пунктир это граница выдачи.</p><p>Пересчёт в МСК-77 тот же, что в нашем чекере. Для официальных расчётов нужны параметры из выдачи ДГП.</p></div></div>`;
     $("gdock").hidden = false; dockFit();
@@ -374,9 +390,11 @@
     say(on ? "Щёлкните по карте: вокруг точки построится выдача с буфером 800 м. Esc отменяет." : "");
   }
   // сервис выдачи на NAS: режет слои ДГП по любой точке; страница с GitHub Pages его не видит (https), локальная и со страницей с NAS видит
+  const PUBLIC_API = "https://sto-vydacha.duckdns.org:8443";      // публичный адрес сервиса выдачи (https, сертификат Let's Encrypt)
   async function apiBase(){
     if (S.api !== undefined) return S.api;
-    const cands = location.protocol === "https:" ? [] : [...new Set(["http://192.168.1.50:8797", location.origin])];
+    const cands = location.protocol === "https:" ? [PUBLIC_API] : [...new Set(["http://192.168.1.50:8797", location.origin, PUBLIC_API])];
+    cands.splice(0, cands.length, ...cands.filter(Boolean));
     for (const c of cands){
       try { const r = await fetch(c + "/api/ping", {signal:AbortSignal.timeout(1500)}); if ((await r.json()).ok) return S.api = c; } catch (e) {}
     }
@@ -405,7 +423,9 @@
       try {
         const r = await fetch(`${api}/api/cut?lng=${ll.lng}&lat=${ll.lat}`); const d = await r.json(); if (d.error) throw new Error(d.error);
         const parts = d.layers.filter(q => q.features.length).sort((a,b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id))
-          .map(q => ({id:"user" + num + "_" + q.id, base:q.id, title:q.title, color:q.color, crs:"WGS 84", features:q.features}));
+          .map(q => ({id:"user" + num + "_" + q.id, parent:"user" + num, base:q.id, group:q.group, title:q.title, color:q.color, crs:"WGS 84", features:q.features,
+            off:q.extra || ["heritage","szz","bus_routes"].includes(q.id)}));
+        parts.filter(q => q.off).forEach(q => S.hidden.add(q.id));
         l = {id:"user" + num, title:"Выдача " + k, color, crs:"WGS 84", frame:d.box, center:proj4("WGS84", "MSK77", [ll.lng, ll.lat]), parts,
           features:d.layers.flatMap(q => q.features.map(f => ({...f, properties:{layer:q.id, ...f.properties}}))),
           gpkg:`${api}/api/cut.gpkg?lng=${ll.lng}&lat=${ll.lat}`, server:true};
@@ -421,6 +441,14 @@
     }
     S.users.push(l); addIssue(l); list(); files(); zoomTo(l);
     msg.textContent = l.features.length ? "" : "В этой области в загруженных слоях данных нет. Откройте городские слои кнопкой «Открыть GeoJSON» и задайте место ещё раз.";
+  }
+  async function downloadGpkg(l){
+    say("Готовлю пакет GeoPackage, это занимает до минуты…");
+    try {
+      const r = await fetch(l.gpkg); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = l.title.replace(/\s+/g, "_") + "_MSK77.gpkg";
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); say("");
+    } catch (e) { say("Пакет не получен: " + e.message); }
   }
   function downloadIssue(l){
     const a = document.createElement("a");
@@ -465,7 +493,7 @@
     $("gfl").onclick = e => { const c = e.target.closest(".gf"); if (!c) return; x = e.target.closest(".del"), eye = e.target.closest(".eye");
       if (c.dataset.f === "src") return x ? removeSource() : eye ? toggleSource() : zoomTo({features:G.border});
       const l = S.users.find(q => q.id === c.dataset.f);
-      if (e.target.closest(".dlg")) return location.assign(l.gpkg);
+      if (e.target.closest(".dlg")) return downloadGpkg(l);
       if (e.target.closest(".dlb")) return downloadIssue(l);
       if (x) removeFile(l.id); else if (eye) showLayer(l.id, S.hidden.has(l.id)); else zoomTo(l); };
     $("gpick").onclick = () => pickIssue(!S.pick);
@@ -475,6 +503,7 @@
       if (e.target.hasAttribute("data-3d")) return set3d(e.target.checked);
       if (e.target.hasAttribute("data-site")) return setSite(e.target.checked);
       if (e.target.hasAttribute("data-light")) return setLight(e.target.checked);
+      if (e.target.dataset.p) return showPart(e.target.dataset.p, e.target.checked);
       const id = e.target.dataset.l; if (!id) return;
       if (id === "bus_routes") S.busBy3d = false;
       showLayer(id, e.target.checked);
