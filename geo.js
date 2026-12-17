@@ -41,6 +41,7 @@
   #gbm button.on{font-weight:600;background:#f1f2f5}
   #g3d,#gl{display:flex}
   #g3d,#gbase{border-left:1px solid #e3e5ea;padding-left:3px}
+  #gbase{margin-left:0}
   #gl button[aria-pressed=true],#g3d button[aria-pressed=true]{background:#eceef2;color:var(--ink);font-weight:600}
   #g3d button,#gl button,#gfiles .btn{border:0;background:none;border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;line-height:normal;cursor:pointer;color:var(--muted);text-decoration:none;white-space:nowrap}
   #gfiles #gpick{border-left:1px solid #e3e5ea;border-radius:0 6px 6px 0;margin-left:3px;padding-left:13px}
@@ -294,7 +295,7 @@
     if (move) map.easeTo({pitch:on ? 55 : 0, bearing:on ? map.getBearing() : 0, zoom:on ? Math.max(map.getZoom(), 15) : map.getZoom(), duration:700});
     if (!on){ if (move) setTimeout(() => lock2d(true), 760); else lock2d(true); }
     $("g3d").firstElementChild.setAttribute("aria-pressed", on);
-    $("g3d").firstElementChild.textContent = on ? "2D" : "3D здания";
+    $("g3d").firstElementChild.textContent = on ? "2D" : "3D";
     const box = $("gdockRow").querySelector("[data-3d]"); if (box) box.checked = on;
   }
   function showLayer(id, on){
@@ -528,9 +529,9 @@
     if (!S.init){ S.init = true; S.users.unshift(defaultIssue()); fileNo = 1; issueNo = 1; }
     view.innerHTML = `<div id="gmapwrap"><div id="gmap"><div id="gmapc" style="position:absolute;inset:0"></div>
       <div id="gbar"><div id="ggrp"><div id="gl"><button type="button" aria-pressed="${!!S.panel}" title="Слои на карте">Слои</button></div>
-          <div id="g3d"><button type="button" aria-pressed="${S.d3}" title="Объёмные здания, высоты из OpenStreetMap. В режиме 3D поворот и наклон правой кнопкой мыши; вернуться в плоский вид: кнопка 2D">${S.d3 ? "2D" : "3D здания"}</button></div>
           <div id="gbase"><button type="button" id="gbcur" aria-haspopup="true" title="Подложка карты"></button>
-          <div id="gbm" hidden>${[["osm","Схема"],["sat","Спутник"],["none","Без подложки"]].map(([k,t]) => `<button type="button" data-b="${k}">${t}</button>`).join("")}</div></div></div>
+          <div id="gbm" hidden>${[["osm","Схема"],["sat","Спутник"],["none","Без подложки"]].map(([k,t]) => `<button type="button" data-b="${k}">${t}</button>`).join("")}</div></div>
+          <div id="g3d"><button type="button" aria-pressed="${S.d3}" title="Объёмные здания, высоты из OpenStreetMap. В режиме 3D поворот и наклон правой кнопкой мыши; вернуться в плоский вид: кнопка 2D">${S.d3 ? "2D" : "3D"}</button></div></div>
         <div id="gfiles"><label class="btn" title="Загрузить свой слой GeoJSON: WGS 84 или МСК-77">↑ Загрузить GeoJSON<input type="file" id="gfile" accept=".geojson,.json" multiple hidden></label>
           <button type="button" class="btn" id="gpick" title="Задать место выдачи: щёлкните точку на карте, вокруг неё построится такая же территория с буфером 800 м">⌖ Указать место выдачи</button></div></div>
       <div id="gfl"></div>
