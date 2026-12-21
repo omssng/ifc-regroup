@@ -33,6 +33,20 @@
   #gbar>*{pointer-events:auto}
   #ggrp,#gfiles{display:flex;gap:3px;background:#fff;border-radius:8px;padding:3px;box-shadow:0 1px 4px rgba(16,24,40,.18)}
   #g3d,#gl{display:flex}
+  #gfiles .up{position:relative;display:flex}
+  #gbar:has(.up:hover),#gbar:has(#gpre:focus-within){z-index:6}      /* плашки примеров поверх строки загруженных файлов */
+  #gfiles .up>label.btn{flex:1}
+  #gpre{position:absolute;left:-14px;top:100%;width:250px;padding:12px 0 8px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;visibility:hidden;pointer-events:none}
+  #gfiles .up.used #gpre{visibility:hidden!important;pointer-events:none!important}
+  #gfiles .up:hover #gpre,#gpre:focus-within{visibility:visible;pointer-events:auto}
+  #gpre button{display:block;width:auto;max-width:none;border:0;border-radius:9px;background:#fff;padding:8px 13px 9px;text-align:left;font:inherit;font-size:12px;line-height:1.3;color:var(--ink);cursor:pointer;
+    box-shadow:0 8px 22px rgba(16,24,40,.22),0 1px 3px rgba(16,24,40,.14);opacity:0;transform:translateY(-10px) rotate(0deg);transition:transform .32s cubic-bezier(.2,1.5,.4,1),opacity .2s,box-shadow .2s}
+  #gpre button small{display:block;white-space:nowrap;color:var(--muted);font-size:11px;margin-top:2px}
+  #gpre .ext{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#5b6475}
+  #gpre button:nth-child(1){margin-left:6px;--r:-3.5deg}
+  #gpre button:nth-child(2){margin-left:34px;--r:2.8deg;transition-delay:.05s}
+  #gfiles .up:hover #gpre button,#gpre:focus-within button{opacity:1;transform:translateY(0) rotate(var(--r))}
+  #gpre button:hover,#gpre button:focus-visible{transform:translateY(-2px) rotate(0deg)!important;box-shadow:0 12px 28px rgba(16,24,40,.28),0 1px 3px rgba(16,24,40,.14);outline:none}
   #g3d{border-left:1px solid #e3e5ea;padding-left:3px}
   #gl button[aria-pressed=true],#g3d button[aria-pressed=true]{background:#eceef2;color:var(--ink);font-weight:600}
   #g3d button,#gl button,#gfiles .btn{border:0;background:none;border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;line-height:normal;cursor:pointer;color:var(--muted);text-decoration:none;white-space:nowrap}
@@ -779,6 +793,10 @@
     l.parts = fileParts(l.id, group, features, titles) || undefined;
     S.users.push(l); addLayer(l); raiseFrames(); quietBase(); list(); files(); say("");
   }
+  // готовые геопакеты для проверки страницы; лежат только в локальной копии, на опубликованной странице их нет
+  const PRESETS = ["localhost","127.0.0.1"].includes(location.hostname) ? [
+    ["KAPELSKY_СТО.gpkg", "Пример: Капельский пер., 7А", "жилой дом"],
+    ["KASHIRKA_СТО.gpkg", "Пример: Каширское ш., 3", "жилая застройка"]] : [];
   async function openFile(file){
     const msg = say;
     try {
@@ -812,11 +830,15 @@
       <div id="gbar"><div id="ggrp"><div id="gl"><button type="button" aria-pressed="${!!S.panel}" title="Слои и подложка карты">Слои</button></div>
           <div id="g3d"><button type="button" aria-pressed="${S.d3}" title="Объёмные здания, высоты из OpenStreetMap. В режиме 3D поворот и наклон правой кнопкой мыши; вернуться в плоский вид: кнопка 2D">${S.d3 ? "2D" : "3D"}</button></div></div>
         <div id="gfiles"><button type="button" class="btn" id="gpick" title="Щёлкните точку на карте, вокруг неё построится территория выдачи с буфером 800 м"><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10"/></svg>Указать место выдачи</button>
-          <label class="btn" title="Загрузить свой файл GeoPackage или GeoJSON: WGS 84 или МСК-77"><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11V1M2.5 4.5 6 1l3.5 3.5"/></svg>Загрузить GEO<input type="file" id="gfile" accept=".geojson,.json,.gpkg" multiple hidden></label></div></div>
+          <div class="up"><label class="btn" title="Загрузить свой файл GeoPackage или GeoJSON: WGS 84 или МСК-77"><svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11V1M2.5 4.5 6 1l3.5 3.5"/></svg>Загрузить GEO<input type="file" id="gfile" accept=".geojson,.json,.gpkg" multiple hidden></label>${PRESETS.length ? `<div id="gpre">${PRESETS.map(([f, t, d], i) => `<button type="button" data-pre="${i}" title="Открыть готовый пример: ${esc(f)}">${esc(t)}<small>${esc(d)} · <span class="ext">${esc(f)}</span></small></button>`).join("")}</div>` : ""}</div></div></div>
       <div id="gfl"></div>
       <div id="gpanel"${S.panel ? "" : " hidden"}></div>
       <div id="gbr"><div id="gmsg"></div><div id="gload" hidden></div></div><div id="gcoord">наведите на карту</div></div></div>`;
     list(); drawMap();
+    $("gpre")?.addEventListener("click", async e => { const b = e.target.closest("[data-pre]"); if (!b) return; const [f] = PRESETS[+b.dataset.pre];
+      const up = b.closest(".up"); up.classList.add("used"); up.addEventListener("mouseleave", () => up.classList.remove("used"), {once:true}); b.blur(); say("Открываю пример…");
+      try { const r = await fetch("presets/" + f); if (!r.ok) throw new Error(r.status); await openFile(new File([await r.blob()], f)); }
+      catch (err) { say("Пример не открылся: " + err.message); } });
     $("gfile").onchange = async e => { const list = [...e.target.files]; e.target.value = ""; for (const f of list) await openFile(f); };
     $("gfl").onclick = e => { const c = e.target.closest(".gf"); if (!c) return; x = e.target.closest(".del"), eye = e.target.closest(".eye");
       const l = S.users.find(q => q.id === c.dataset.f);
