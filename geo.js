@@ -793,10 +793,10 @@
     l.parts = fileParts(l.id, group, features, titles) || undefined;
     S.users.push(l); addLayer(l); raiseFrames(); quietBase(); list(); files(); say("");
   }
-  // готовые геопакеты для проверки страницы; лежат только в локальной копии, на опубликованной странице их нет
-  const PRESETS = ["localhost","127.0.0.1"].includes(location.hostname) ? [
+  // готовые геопакеты для проверки страницы, без PDF контейнера
+  const PRESETS = [
     ["KAPELSKY_СТО.gpkg", "Пример: Капельский пер., 7А", "жилой дом"],
-    ["KASHIRKA_СТО.gpkg", "Пример: Каширское ш., 3", "жилая застройка"]] : [];
+    ["KASHIRKA_СТО.gpkg", "Пример: Каширское ш., 3", "жилая застройка"]];
   async function openFile(file){
     const msg = say;
     try {
