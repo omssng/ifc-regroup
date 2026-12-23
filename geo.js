@@ -1085,7 +1085,7 @@
     cols.forEach((col,d) => W.insertAdjacentHTML("beforeend", `<div class="ch" style="left:${d*(NW+GX)}px">${d === cols.length-1 ? "Отчёт" : "Слой " + (d+1)}</div>`));
     const svg = W.querySelector("svg"); svg.setAttribute("width", width); svg.setAttribute("height", height);
     svg.innerHTML = `<defs>${Object.keys(EK).map(k => `<marker id="gm-${k}" viewBox="0 -4 8 8" refX="8" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,-4L8,0L0,4Z" fill="var(--k-${k})"/></marker>`).join("")}</defs>`
-      + links.map(([a,b,k,why],i) => `<path class="e ${k}" data-i="${i}" d="${curve(a,b)}" stroke="var(--k-${k})" marker-end="url(#gm-${k})"/><path class="hit" d="${curve(a,b)}" data-tip="${esc(`${byId.get(a).title} → ${byId.get(b).title}\n${why}`)}"/>`).join("")
+      + links.map(([a,b,k,why],i) => `<path class="e ${k}" data-i="${i}" d="${curve(a,b)}" stroke="var(--k-${k})" marker-end="url(#gm-${k})"/><path class="hit" data-i="${i}" d="${curve(a,b)}" data-tip="${esc(`${byId.get(a).title} → ${byId.get(b).title}\n${why}`)}"/>`).join("")
       + list.map(c => `<path class="e torep" d="${curve(c.id, REP)}"/>`).join("");
 
     let T, drag = null;
@@ -1098,7 +1098,7 @@
       const hi = new Set(id ? [id, REP] : []), eh = new Set();
       if (id && id !== REP) for (const [from,to] of [[0,1],[1,0]]){ const q = [id]; while (q.length){ const v = q.pop(); links.forEach((l,i) => { if (l[from] !== v) return; eh.add(i); if (!hi.has(l[to])){ hi.add(l[to]); q.push(l[to]); } }); } }
       el.forEach((n,key) => n.classList.toggle("hi", hi.has(key)));
-      W.querySelectorAll(".e").forEach(e => e.classList.toggle("hi", eh.has(+(e.dataset.i ?? -1))));
+      W.querySelectorAll(".e,.hit").forEach(e => e.classList.toggle("hi", eh.has(+(e.dataset.i ?? -1))));
     };
     const select = id => {
       S.sel = id; focus(id);

@@ -175,7 +175,10 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 #world svg{position:absolute;left:0;top:0;overflow:visible}
 .e{fill:none;stroke-width:1.5;opacity:.38}
 .e.back{stroke-dasharray:6 4;opacity:.95;stroke-width:2}
-.hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke}
+.hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:default}
+/* при выбранной карточке подпись дают только подсвеченные связи; связь под курсором выделяется */
+.focus .hit:not(.hi),.rfocus .hit{pointer-events:none}
+.e:has(+.hit:hover){opacity:1;stroke-width:3}
 .ch{position:absolute;top:0;font-size:12px;color:var(--muted);white-space:nowrap}
 .node{position:absolute;width:214px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;padding:6px 8px;cursor:pointer;box-shadow:0 1px 3px rgba(20,25,40,.1)}
 .node .nm{font-size:12.5px;line-height:1.25}
@@ -388,7 +391,7 @@ function drawGraph(L){
   svg.innerHTML = `<defs>${mk}</defs>` + g.edges.map((e,i)=>{
     const d = curve(e.a, e.b, e.back), k = e.back ? "back" : e.k;
     const t = `${D.groups[e.a].name} → ${D.groups[e.b].name}\n${e.back?"Взаимная зависимость. ":""}${EDGE[e.k][0]}: ${e.via.slice(0,4).join("; ")}${e.via.length>4?` и ещё ${e.via.length-4}`:""}`;
-    return `<path class="e ${e.back?"back":""}" data-i="${i}" d="${d}" stroke="var(--k-${k})" marker-end="url(#m-${k})"/><path class="hit" d="${d}" data-tip="${esc(t)}"/>`;
+    return `<path class="e ${e.back?"back":""}" data-i="${i}" d="${d}" stroke="var(--k-${k})" marker-end="url(#m-${k})"/><path class="hit" data-i="${i}" d="${d}" data-tip="${esc(t)}"/>`;
   }).join("") + g.cols.flat().map(k => `<path class="e torep" d="${curve(k, REP)}"/>`).join("");
   G = {g, gs, best}; fit(); select(null);
 }
@@ -412,7 +415,7 @@ function focusOn(k){
   const [hi, eh] = k && k !== REP ? reach(k) : [new Set(), new Set()];
   if (k) hi.add(REP);   // любой блок в итоге уходит на отчёт
   W.querySelectorAll(".node").forEach(n=>n.classList.toggle("hi", hi.has(n.dataset.k)));
-  W.querySelectorAll(".e").forEach(e=>e.classList.toggle("hi", eh.has(+e.dataset.i)));
+  W.querySelectorAll(".e,.hit").forEach(e=>e.classList.toggle("hi", eh.has(+e.dataset.i)));
 }
 // облачко вокруг выбранной карточки, как облако изменений в AutoCAD: дуги разного размера в цвете карточки
 function cloud(n){
@@ -625,7 +628,7 @@ addEventListener("modulechange", e => {
 </script>
 <script src="data-form.js?v=5cd40fe0"></script>
 <script src="trm.js?v=62b13d42"></script>
-<script src="geo.js?v=761d89e3"></script>
+<script src="geo.js?v=8bcf0809"></script>
 <script src="side.js?v=4e719319"></script>
 <script src="form.js?v=7b6916d7"></script>
 <script src="search.js?v=3f6f9e01"></script>
