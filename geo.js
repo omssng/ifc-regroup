@@ -10,7 +10,7 @@
   const TABS_PDF = [["sections","Разделы СТО"],["checks","Проверки"],["crit","Критерии"]];
   const HEAD = {geo:["Транспорт (СТО): GeoPackage","исходные данные, схема и проверки"], pdf:["Транспорт (СТО): PDF","разделы, проверки и критерии"]};
   const hash = (window.FIRST_HASH || location.hash).match(/^#(geo|pdf)-(map|src|scheme|checks|sections|crit)(?:-(cards|graph|table))?$/);
-  const S = {on:false, mode:hash && hash[1] === "pdf" ? "pdf" : "geo", tab:hash && hash[1] === "geo" ? hash[2] : "src", ptab:hash && hash[1] === "pdf" ? hash[2] : "sections", hidden:new Set(["heritage","szz","bus_routes","a_bus","a_lanes","a_metro_lines","a_metro_st","a_parks","a_tram_ring","a_tram_stop","a_mono","a_access"]), bases:{osm:true, sat:false}, users:[], src:true, srcOff:false, d3:false, view:(hash && hash[3]) || "cards", hiddenBase:new Set(), op:{}, open:{}, seenBase:new Set(), site:true, sel:null};
+  const S = {on:false, mode:hash && hash[1] === "pdf" ? "pdf" : "geo", tab:hash && hash[1] === "geo" ? hash[2] : "src", ptab:hash && hash[1] === "pdf" ? hash[2] : "sections", hidden:new Set(["heritage","szz","bus_routes","a_bus","a_lanes","a_metro_lines","a_metro_st","a_parks","a_tram_ring","a_tram_stop","a_mono","a_access"]), bases:{osm:true, sat:false}, users:[], src:true, srcOff:false, d3:false, view:(hash && hash[3]) || "cards", hiddenBase:new Set(), op:{}, open:{}, seenBase:new Set(), site:true, sel:null, env:{around:true, site:false}};
   let D, G, map, loading;
 
   const css = document.createElement("style");
@@ -104,9 +104,10 @@
   #gpanel [type=range]{width:74px;height:14px;flex:none;margin:0 0 0 auto;accent-color:#5b6475}
   #gpanel output{width:32px;flex:none;text-align:right;font-weight:400;color:#8a92a3;font-variant-numeric:tabular-nums}
   #gpanel .bases{position:sticky;bottom:-12px;margin-bottom:-12px;padding-bottom:10px;background:#fff}
-  #gpanel .bases .row{display:flex;align-items:center;gap:7px;margin-left:23px}
-  #gpanel .bases .row label{flex:1;margin:0;align-items:center}
-  #gpanel .bases .row.off{opacity:.45}
+  #gpanel .bases .row,#gpanel .env .row{display:flex;align-items:center;gap:7px;margin-left:23px}
+  #gpanel .bases .row label,#gpanel .env .row label{flex:1;margin:0;align-items:center}
+  #gpanel .bases .row.off,#gpanel .env .row.off{opacity:.45}
+  #gpanel .env>summary small{margin-left:auto;font-style:italic}
   #gpanel .top.off>label,#gpanel .top.off>details,#gpanel .top.off>.row,#gpanel .top.off>summary span{opacity:.45}
   #gdockRow .attr{margin-top:6px;font-size:11px;color:#8a92a3;line-height:1.35}
   #gpick.on{background:var(--mc);color:#fff;border-color:var(--mc)}
@@ -381,22 +382,48 @@
     map.dragRotate[f](); map.touchPitch[f](); map.touchZoomRotate[lock ? "disableRotation" : "enableRotation"](); map.keyboard[lock ? "disableRotation" : "enableRotation"]();
     map.setMaxPitch(lock ? 0 : 70);
   }
-  // тени объёмных зданий: контур сдвигается от солнца на длину по высоте, стороны контура заметают промежуток
-  function castShadows(){
-    const src = map.getSource("osm3d-sh"); if (!src) return;
-    if (map.getZoom() < 14) return src.setData(fc([]));
-    const b = map.getBounds(), pad = .002, out = [], kx = 1 / (111320 * Math.cos(b.getCenter().lat * Math.PI / 180)), ky = 1 / 111320;
+  // участок проекта: кадастровый контур из загруженных файлов, без него граница проектирования
+  function sitePolys(){
+    const fs = S.users.filter(u => !u.frame).flatMap(u => u.features).filter(f => /Polygon/.test(f.geometry?.type));
+    const of = k => fs.filter(f => f.src === k), l = of("land_parcel").length ? of("land_parcel") : of("project_boundary");
+    return l.flatMap(f => f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates);
+  }
+  const inRing = ([x, y], r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++){ const [a, b] = r[i], [d, e] = r[j]; if ((b > y) !== (e > y) && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
+  const inPoly = (p, poly) => inRing(p, poly[0]) && !poly.slice(1).some(h => inRing(p, h));
+  // объёмные здания делятся на окружение и здания в границах участка: здание относится к участку, если его центр внутри контура.
+  // В плитках OpenFreeMap соседние здания одной высоты склеены в один объект, поэтому делим по отдельным контурам, а не по объектам.
+  // Мельче 14-го масштаба здания рисуются прямо из плиток, без деления.
+  const EXTR = {"fill-extrusion-color":"#fff", "fill-extrusion-opacity":1, "fill-extrusion-height":["coalesce",["get","render_height"],6], "fill-extrusion-base":["coalesce",["get","render_min_height"],0]};
+  function buildEnv(){
+    const src = map.getSource("env-around"); if (!src) return;
+    const none = fc([]);
+    if (!S.d3 || map.getZoom() < 14){ ["env-around","env-site","osm3d-sh"].forEach(x => map.getSource(x).setData(none)); return; }
+    const polys = sitePolys(), out = {around:[], site:[]}, sh = [];
+    const b = map.getBounds(), pad = .002, kx = 1 / (111320 * Math.cos(b.getCenter().lat * Math.PI / 180)), ky = 1 / 111320;
     map.querySourceFeatures("ofm", {sourceLayer:"building"}).forEach(f => {
-      const len = Math.min((+f.properties.render_height || 6) * .65, 60) * Math.SQRT1_2, dx = len * kx, dy = -len * ky;
+      const pr = {render_height:f.properties.render_height, render_min_height:f.properties.render_min_height};
       (f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : f.geometry.type === "Polygon" ? [f.geometry.coordinates] : []).forEach(poly => {
-        const ring = poly[0], [x, y] = ring[0];
-        if (x < b.getWest() - pad || x > b.getEast() + pad || y < b.getSouth() - pad || y > b.getNorth() + pad) return;
-        const parts = [poly.map(q => q.map(([a, c]) => [a + dx, c + dy]))];
-        poly.forEach(q => { for (let i = 1; i < q.length; i++){ const [a, c] = q[i-1], [d, e] = q[i]; parts.push([[[a,c],[d,e],[d+dx,e+dy],[a+dx,c+dy],[a,c]]]); } });
-        out.push({type:"Feature", properties:{}, geometry:{type:"MultiPolygon", coordinates:parts}});
+        const ring = poly[0], n = ring.length - 1; if (n < 3) return;
+        const c = ring.slice(0, n).reduce((s, q) => [s[0] + q[0] / n, s[1] + q[1] / n], [0, 0]);
+        const k = polys.some(p => inPoly(c, p)) ? "site" : "around";
+        out[k].push({type:"Feature", properties:pr, geometry:{type:"Polygon", coordinates:poly}});
+        // тень: контур сдвигается от солнца на длину по высоте, стороны контура заметают промежуток
+        if (!S.env[k] || c[0] < b.getWest() - pad || c[0] > b.getEast() + pad || c[1] < b.getSouth() - pad || c[1] > b.getNorth() + pad) return;
+        const len = Math.min((+pr.render_height || 6) * .65, 60) * Math.SQRT1_2, dx = len * kx, dy = -len * ky;
+        const parts = [poly.map(q => q.map(([x, y]) => [x + dx, y + dy]))];
+        poly.forEach(q => { for (let i = 1; i < q.length; i++){ const [x, y] = q[i-1], [u, v] = q[i]; parts.push([[[x,y],[u,v],[u+dx,v+dy],[x+dx,y+dy],[x,y]]]); } });
+        sh.push({type:"Feature", properties:{}, geometry:{type:"MultiPolygon", coordinates:parts}});
       });
     });
-    src.setData(fc(out));
+    map.getSource("env-around").setData(fc(out.around)); map.getSource("env-site").setData(fc(out.site)); map.getSource("osm3d-sh").setData(fc(sh));
+  }
+  function showEnv(){
+    if (!map.getLayer("osm3d")) return;
+    const vis = on => on ? "visible" : "none";
+    ["osm3d-far","osm3d"].forEach(x => map.setLayoutProperty(x, "visibility", vis(S.d3 && S.env.around)));
+    map.setLayoutProperty("osm3d-site", "visibility", vis(S.d3 && S.env.site));
+    ["osm3d-sh","ofm-load"].forEach(x => map.setLayoutProperty(x, "visibility", vis(S.d3)));
+    buildEnv();
   }
   function set3d(on, move = true){
     // вместе с объёмом включаются маршруты автобусов; при выключении гаснут, только если их включил объём
@@ -405,27 +432,29 @@
     else if (!on && S.busBy3d){ S.busBy3d = false; showBase(bus, false); }
     S.d3 = on;
     if (on && !map.getLayer("osm3d")){
+      const under = map.getLayer("stops-p") ? "stops-p" : undefined;
       map.addSource("ofm", {type:"vector", url:"https://tiles.openfreemap.org/planet"});
-      map.addLayer({id:"osm3d", type:"fill-extrusion", source:"ofm", "source-layer":"building", minzoom:13,
-        paint:{"fill-extrusion-color":"#fff", "fill-extrusion-opacity":1,
-          "fill-extrusion-height":["coalesce",["get","render_height"],6], "fill-extrusion-base":["coalesce",["get","render_min_height"],0]}},
-        map.getLayer("stops-p") ? "stops-p" : undefined);
+      ["env-around","env-site"].forEach(x => map.addSource(x, {type:"geojson", data:fc([])}));
+      // невидимый слой держит плитки зданий загруженными на крупном масштабе, где рисуют разделённые слои
+      map.addLayer({id:"ofm-load", type:"fill", source:"ofm", "source-layer":"building", minzoom:14, paint:{"fill-opacity":0}}, under);
+      map.addLayer({id:"osm3d-far", type:"fill-extrusion", source:"ofm", "source-layer":"building", minzoom:13, maxzoom:14, paint:EXTR}, under);
+      map.addLayer({id:"osm3d", type:"fill-extrusion", source:"env-around", minzoom:14, paint:EXTR}, under);
+      map.addLayer({id:"osm3d-site", type:"fill-extrusion", source:"env-site", minzoom:14, paint:EXTR}, under);
       map.setLight({anchor:"map", position:[1.5,315,40], intensity:.28});      // солнце с северо-запада, тени на юго-восток
       // тень рисуется после зданий: то, что под крышами и за стенами, отсекается глубиной, а наложения не темнеют
       map.addSource("osm3d-sh", {type:"geojson", data:fc([])});
       map.addLayer({id:"osm3d-sh", type:"fill-extrusion", source:"osm3d-sh", minzoom:14, paint:{"fill-extrusion-color":"#111827", "fill-extrusion-opacity":.24, "fill-extrusion-height":.15, "fill-extrusion-vertical-gradient":false}});
       const m = map; let wait = 0;
-      const later = () => { clearTimeout(wait); wait = setTimeout(() => { if (S.d3 && m === map) castShadows(); }, 150); };
+      const later = () => { clearTimeout(wait); wait = setTimeout(() => { if (S.d3 && m === map) showEnv(); }, 150); };
       map.on("moveend", later); map.on("sourcedata", e => { if (e.sourceId === "ofm" && e.tile) later(); });
     }
-    ["osm3d","osm3d-sh"].forEach(x => { if (map.getLayer(x)) map.setLayoutProperty(x, "visibility", on ? "visible" : "none"); });
-    if (on) castShadows();
+    showEnv();
     if (on) lock2d(false);
     if (move) map.easeTo({pitch:on ? 55 : 0, bearing:on ? map.getBearing() : 0, zoom:on ? Math.max(map.getZoom(), 15) : map.getZoom(), duration:700});
     if (!on){ if (move) setTimeout(() => lock2d(true), 760); else lock2d(true); }
     $("g3d").firstElementChild.setAttribute("aria-pressed", on);
     $("g3d").firstElementChild.textContent = on ? "2D" : "3D";
-    const box = $("gdockRow").querySelector("[data-3d]"); if (box) box.checked = on;
+    renderPanel();
   }
   function showLayer(id, on){
     on ? S.hidden.delete(id) : S.hidden.add(id);
@@ -546,17 +575,24 @@
     const row = ([k, t]) => `<div class="row${S.bases[k] ? "" : " off"}"><label><input type="checkbox" data-bm="${k}"${S.bases[k] ? " checked" : ""}><span>${t}</span></label></div>`;
     return `<details class="top bases${S.basesOff ? " off" : ""}"${S.open.bases ?? true ? " open" : ""}><summary data-key="bases"><input type="checkbox" data-bases title="Показать или скрыть"${S.basesOff ? "" : " checked"}><span>Подложка</span>${slider("bases", "Подложка")}</summary>${BASES.map(row).join("")}</details>`;
   }
+  // окружение: объёмные здания по OpenStreetMap; в границах участка проекта по умолчанию скрыты
+  function envBlock(){
+    const has = sitePolys().length, all = S.env.around || (has && S.env.site);
+    const row = (k, t, tip, dis) => `<div class="row${S.env[k] && !dis ? "" : " off"}"><label title="${tip}"><input type="checkbox" data-env="${k}"${S.env[k] ? " checked" : ""}${dis ? " disabled" : ""}><span>${t}</span></label></div>`;
+    return `<details class="top env${all ? "" : " off"}"${S.open.env ?? true ? " open" : ""}><summary data-key="env"><input type="checkbox" data-envall title="Показать или скрыть"${all ? " checked" : ""}><span>Окружение</span>${S.d3 ? "" : "<small>видно в 3D</small>"}</summary>`
+      + row("around", "3D-здания окружения", "Объёмные здания по OpenStreetMap вокруг участка")
+      + row("site", "3D-здания в границах участка", has ? "Существующие здания внутри кадастрового контура участка, по умолчанию скрыты" : "Загрузите геопакет с границей участка", !has) + `</details>`;
+  }
   function renderPanel(){
     loadLegend();
     const el = $("gpanel"); if (!el) return;
     const n = new Set(S.users.flatMap(u => (u.parts || []).map(q => q.base))).size;
     const mine = S.users.filter(u => !u.frame && !u.parts);
-    el.innerHTML = `<h4>${n + mine.length ? "Слои на карте: " + (n + mine.length) : "Слоёв пока нет"}</h4>${layersBlock()}${basesBlock()}`; syncGroups();
+    el.innerHTML = `<h4>${n + mine.length ? "Слои на карте: " + (n + mine.length) : "Слоёв пока нет"}</h4>${layersBlock()}${envBlock()}${basesBlock()}`; syncGroups();
   }
   function list(){
     const item = l => `<label><input type="checkbox" data-l="${l.id}"${S.hidden.has(l.id) ? "" : " checked"}><i style="background:${l.color}"></i><span>${esc(l.title)}</span><small>${l.features.length}</small></label>`;
-    const d3 = `<label><input type="checkbox" data-3d${S.d3 ? " checked" : ""}><i style="background:#e3f3fd;box-shadow:inset 0 0 0 1.5px #8fb4cc"></i><span>Объёмные здания (3D, по OpenStreetMap)</span></label>`;
-    const light = `<h4>Вид карты</h4>${d3}<div class="attr">Подложки: © OpenStreetMap; Esri, Maxar, Earthstar Geographics</div>`;
+    const light = `<h4>Вид карты</h4><div class="attr">Подложки: © OpenStreetMap; Esri, Maxar, Earthstar Geographics</div>`;
     const mine = S.users.filter(u => !u.frame);
     $("gdockRow").innerHTML = `<div id="gdockIn"><div class="layers">${light}</div>`
       + `<div class="missing"><h4>Нет в присланных данных</h4>${D.missing.map(t => `<div class="miss">${esc(t)}</div>`).join("")}</div>`
@@ -575,7 +611,7 @@
     layerIds(id).forEach(x => map.removeLayer(x)); [id, id + "-bs"].forEach(x => { if (map.getSource(x)) map.removeSource(x); });
     S.users = S.users.filter(l => l.id !== id); S.hidden.delete(id); say("");
     delete S.op[id]; if (!S.users.length){ S.op = {}; fade("bases"); }      // карта опустела: все ползунки снова на 100%
-    files(); list();
+    files(); list(); showEnv();
   }
   // сообщения живут 15 секунд и пропадают
   let sayTimer;
@@ -611,7 +647,7 @@
   const ORDER = ["szz","land","heritage","buildings","schools","clinics","road_graph","bus_routes","stops","metro_entr"];
   // границы выдач и участка всегда поверх слоёв и файлов
   function raiseFrames(){
-    ["osm3d","osm3d-sh"].forEach(x => { if (map.getLayer(x)) map.moveLayer(x); });      // данные, добавленные в 3D, ложатся под объём, как и загруженные раньше
+    ["ofm-load","osm3d-far","osm3d","osm3d-site","osm3d-sh"].forEach(x => { if (map.getLayer(x)) map.moveLayer(x); });      // данные, добавленные в 3D, ложатся под объём, как и загруженные раньше
     S.users.filter(u => u.frame).flatMap(u => [u.id + "-c", u.id + "-b"]).forEach(id => { if (map.getLayer(id)) map.moveLayer(id); });
   }
   const RED = "#d92d20";      // красные линии всегда красные
@@ -816,7 +852,7 @@
     const n = fileNo++, l = {id:"user" + n, title, color:FILE_COLORS[n % FILE_COLORS.length], crs, features};
     let group = title; for (let i = 2; S.users.some(u => u.parts?.[0]?.group === group); i++) group = `${title} (${i})`;
     l.parts = fileParts(l.id, group, features, titles) || undefined;
-    S.users.push(l); addLayer(l); raiseFrames(); quietBase(); list(); files(); say("");
+    S.users.push(l); addLayer(l); raiseFrames(); quietBase(); list(); files(); showEnv(); say("");
   }
   // готовые геопакеты для проверки страницы, без PDF контейнера
   const PRESETS = [
@@ -879,6 +915,11 @@
       if (e.target.dataset.base){ showBase(e.target.dataset.base, e.target.checked); syncGroups(); }
       if (e.target.hasAttribute("data-bases")){ S.basesOff = !e.target.checked; return showBases(); }
       if (e.target.dataset.bm){ S.bases[e.target.dataset.bm] = e.target.checked; return showBases(); }
+      if (e.target.dataset.env || e.target.hasAttribute("data-envall")){
+        const on = e.target.checked; if (e.target.dataset.env) S.env[e.target.dataset.env] = on; else S.env = {around:on, site:on && !!sitePolys().length};
+        if (on && !S.d3 && map.getLayer("base-osm")) return set3d(true);      // включили здания в плоском виде: переходим в 3D
+        showEnv(); return renderPanel();
+      }
       if (e.target.dataset.own){ const on = e.target.checked; owners(e.target.dataset.own).forEach(u => showLayer(u.id, on)); }
     };
     let fading = 0;
@@ -891,7 +932,6 @@
     $("gpanel").onclick = e => { const h = e.target.closest("summary"); if (h && !e.target.closest("input")) S.open[h.dataset.key] = !h.parentElement.open; };
     $("g3d").onclick = e => { if (e.target.closest("button") && map.getLayer("base-osm")) set3d(!S.d3); };
     $("gdockRow").onchange = e => {
-      if (e.target.hasAttribute("data-3d")) return set3d(e.target.checked);
       const id = e.target.dataset.l; if (!id) return;
       showLayer(id, e.target.checked);
     };
