@@ -91,6 +91,11 @@
   #gpanel summary small{font-weight:400;color:#9aa1b0}
   #gpanel details>label{margin-left:23px}
   #gpanel details>details{margin-left:15px}
+  #gpanel details details details>summary{font-weight:500}
+  #gpanel .nopos{display:flex;gap:7px;align-items:center;margin:0 0 3px 30px;font-size:12px;color:#aeb4c0;cursor:default}
+  #gpanel .nopos span{flex:1}
+  #gpanel .nopos small{color:#c4c9d2;font-style:italic}
+  #gpanel .nopos input{opacity:.45}
   #gpanel .top{border-top:1px solid #eceef2;padding-top:6px;margin-top:6px}
   #gpanel h4+.top{border-top:0;padding-top:0;margin-top:0}
   #gpanel .one{display:flex;align-items:center;gap:7px;margin-left:10px;font-weight:600;color:var(--ink)}
@@ -243,6 +248,8 @@
   const ICONS = {
     metro_entr:{size:[.42,.66], src:svg(`<circle cx="24" cy="24" r="22" fill="#e31e0f" stroke="#fff" stroke-width="3"/><path fill="#fff" transform="translate(6.5 9.5) scale(.07)" d="M170 45L251 198L330 45L440 322H466V344H312V322H342L311 235L251 343L187 235L156 322H187V344H31V322H60Z"/>`)},
     stops:{size:[.34,.56], src:svg(`<rect x="2" y="2" width="44" height="44" rx="10" fill="#0a7fc2" stroke="#fff" stroke-width="3"/><path fill="#fff" d="M13 14q0-4 4-4h14q4 0 4 4v20H13zM15 34h5v3q0 1.5-1.5 1.5h-2q-1.5 0-1.5-1.5zM28 34h5v3q0 1.5-1.5 1.5h-2q-1.5 0-1.5-1.5z"/><g fill="#0a7fc2"><rect x="18.5" y="12" width="11" height="2.2" rx="1"/><rect x="15.5" y="16.5" width="7.7" height="10" rx="1.2"/><rect x="24.8" y="16.5" width="7.7" height="10" rx="1.2"/><circle cx="17.5" cy="30" r="1.9"/><circle cx="30.5" cy="30" r="1.9"/></g>`)},
+    // светофор как на схемах организации движения: круг из трёх секторов (красный, жёлтый, зелёный)
+    traffic_light:{size:[.34,.56], src:svg(`<circle cx="24" cy="24" r="22.5" fill="#fff" stroke="#374151" stroke-width="1.2"/><path fill="#dc2626" d="M24 24L6.68 34A20 20 0 0 1 24 4Z"/><path fill="#facc15" d="M24 24L24 4A20 20 0 0 1 41.32 34Z"/><path fill="#16a34a" d="M24 24L41.32 34A20 20 0 0 1 6.68 34Z"/><path stroke="#fff" stroke-width="2.6" d="M24 24V3M24 24L42.2 34.5M24 24L5.8 34.5"/>`)},
   };
   const loadIcons = () => Promise.all(Object.entries(ICONS).map(([id, i]) => new Promise(ok => {
     const img = new Image(96, 96);
@@ -476,9 +483,10 @@
   const GROUP_ORDER = ["Транспорт","Земля и здания","Социальные объекты","Ограничения и природа"];
   function layersBlock(){
     const by = new Map();
-    S.users.flatMap(u => u.parts || []).forEach(q => { const e = by.get(q.base) || {base:q.base, title:q.title, color:q.color, group:q.group, kind:q.kind || q.base, flow:q.flow, labels:q.labels, owner:q.kind ? q.parent : "", n:0}; e.n += q.features.length; by.set(q.base, e); });
+    S.users.flatMap(u => u.parts || []).forEach(q => { const e = by.get(q.base) || {base:q.base, title:q.title, color:q.color, group:q.group, pos:q.pos, kind:q.kind || q.base, flow:q.flow, labels:q.labels, owner:q.kind ? q.parent : "", n:0}; e.n += q.features.length; by.set(q.base, e); });
     const all = [...by.values()], mine = all.filter(e => e.owner), city = all.filter(e => !e.owner);
-    const names = [...new Set(city.map(e => e.group))].sort((a, b) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99));
+    const given = city.filter(e => e.pos), rest = city.filter(e => !e.pos);
+    const names = [...new Set(rest.map(e => e.group))].sort((a, b) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99));
     // галочка слоя и есть его цвет: включён — закрашена, выключен — пустая
     const swatch = e => ICONS[e.kind] ? ["icon", `url('${ICONS[e.kind].src}')`] : e.labels ? ["num"] : e.kind === "pedestrian_crossing" ? ["zebra"] : e.kind === "buildings" ? ["white"]
       : e.flow ? ["", `linear-gradient(90deg,${LOAD.map((q, i) => `${q[1]} ${i * 33}% ${i * 33 + 33}%`).join(",")})`] : /^#f{3,6}$/i.test(e.color) ? ["road"] : ["", e.color];
@@ -487,10 +495,18 @@
     const open = (key, def) => (S.open[key] ?? def) ? " open" : "";
     const files = S.users.filter(u => !u.frame).map(u => { const l = mine.filter(e => e.owner === u.id), h = head(u.id, u.title, l.length || u.features.length);
       return l.length ? `<details class="top"${open(u.id, true)}><summary data-key="${u.id}">${h}</summary>${l.map(item).join("")}</details>` : `<div class="top one">${h}</div>`; }).join("");
-    const inner = names.map(g => { const l = city.filter(e => e.group === g);
+    const inner = names.map(g => { const l = rest.filter(e => e.group === g);
       return `<details${open("g:" + g, false)}><summary data-key="g:${esc(g)}"><input type="checkbox" data-grp="${esc(g)}" title="Включить или выключить всю группу">${esc(g)} <small>${l.length}</small></summary>${l.map(item).join("")}</details>`; }).join("");
+    // исходные данные по десяти позициям; позиция без данных остаётся в списке серой строкой
+    const posRows = POS3360.map((t, i) => { const p = i + 1, l = given.filter(e => e.pos === p);
+      return l.length ? `<details${open("p:" + p, false)}><summary data-key="p:${p}"><input type="checkbox" data-grp="p${p}" title="Включить или выключить позицию">${p}. ${esc(t)} <small>${l.length}</small></summary>${l.map(item).join("")}</details>`
+        : `<div class="nopos" title="В данных ДГП этой позиции нет"><input type="checkbox" disabled><span>${p}. ${esc(t)}</span><small>нет данных</small></div>`; }).join("");
+    const have = new Set(given.map(e => e.pos)).size;
+    const sec = (key, grp, title, n, body, def) => `<details${open(key, def)}><summary data-key="${key}"><input type="checkbox" data-grp="${grp}" title="Включить или выключить весь раздел">${title} <small>${n}</small></summary>${body}</details>`;
     // слои ДГП общие для всех мест выдачи; пока проект не загружен, список раскрыт, рядом с проектом свёрнут
-    return files + (city.length ? `<details class="top"${open("issues", !files)}><summary data-key="issues">${head("issues", "Слои мест выдачи", city.length)}</summary>${inner}</details>` : "");
+    return files + (city.length ? `<details class="top"${open("issues", !files)}><summary data-key="issues">${head("issues", "Слои мест выдачи", city.length)}</summary>`
+      + sec("s:given", "given", "Исходные данные для СТО (3360-ПП)", `${have} из ${POS3360.length}`, posRows, true)
+      + (rest.length ? sec("s:rest", "rest", "Остальные слои города", rest.length, inner, false) : "") + `</details>` : "");
   }
   // строка списка: галочка прячет всё сразу и не сбивает выбор слоёв внутри, ползунок приглушает
   const owners = key => key === "issues" ? S.users.filter(u => u.frame) : S.users.filter(u => u.id === key);
@@ -599,14 +615,23 @@
     S.users.filter(u => u.frame).flatMap(u => [u.id + "-c", u.id + "-b"]).forEach(id => { if (map.getLayer(id)) map.moveLayer(id); });
   }
   const RED = "#d92d20";      // красные линии всегда красные
-  const OFF = ["heritage","szz","bus_routes"];
+  const OFF = ["heritage","szz","bus_routes"];      // выключены по умолчанию
   // одинаковые по смыслу группы из примера и из сервиса объединяем
   const GMAP = {"Архивные слои":"Архив", "Ограничения":"Ограничения и природа", "Окружение":"Социальные объекты"};
-  // слои выдачи: выключены архивные, дополнительные и те, что выключены в примере по умолчанию
+  // состав исходных данных для разработки СТО: приложение к Порядку (3360-ПП, прил. 1, п. 8), позиции 1–10
+  const POS3360 = ["Ортофотоплан", "Схема структуры улично-дорожной сети", "Зоны размещения ОКС по утверждённым ППТ", "Планировочное решение УДС по утверждённым ППТ",
+    "Разрабатываемая документация по планировке территории", "Проекты межевания территории", "Объекты адресной инвестиционной программы", "Загрузка улично-дорожной сети",
+    "Доступность от остановок и станций НГПТ", "ГПЗУ, выданные за три года"];
+  // у дополнительных слоёв сервер номер позиции не передаёт: относим по названию, архивные не берём
+  const POS_RX = [[3, /границы (кластеров )?ппт/i], [4, /^красные линии|улично-дорожная сеть \((перспективная|планируемая|строящиеся)/i],
+    [9, /^выходы метро|остановочные пункты \(существующие|железнодорожные станции/i]];
+  const posOf = q => q.n3360 || (/архив/i.test(q.title) ? 0 : (POS_RX.find(([, rx]) => rx.test(q.title)) || [0])[0]);
+  // слои выдачи: включены исходные данные по 3360-ПП и основные слои города (участки, здания, школы, поликлиники),
+  // дополнительные слои каталога приходят выключенными
   function mkParts(num, layers){
     const parts = layers.filter(q => q.features.length).sort((a,b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id))
       .map(q => ({id:"user" + num + "_" + q.id, parent:"user" + num, base:q.id, group:GMAP[q.group] || q.group, title:q.title, color:/^красные линии/i.test(q.title) ? RED : q.color, crs:"WGS 84", features:q.features,
-        off:q.extra || q.id.startsWith("a_") || OFF.includes(q.id)}));
+        pos:posOf(q), off:!posOf(q) && (q.extra || q.id.startsWith("a_") || /^x\d/.test(q.id) || OFF.includes(q.id))}));
     parts.forEach(q => { if (!S.seenBase.has(q.base)){ S.seenBase.add(q.base); if (q.off) S.hiddenBase.add(q.base); } });
     return parts;
   }
