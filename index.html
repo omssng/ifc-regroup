@@ -196,9 +196,38 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 #panel{position:absolute;right:0;top:0;bottom:var(--dock,0px);width:340px;max-width:90vw;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px;overflow:auto;cursor:auto;user-select:text;touch-action:auto}
 #panel .x{float:right}
 #panel h3{font-size:15px;margin:2px 0 4px}
-#panel h4{font-size:12px;margin:14px 0 2px;color:var(--muted)}
+#panel .fold{margin-top:12px}
+#panel summary,#panel .nofold{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted);padding:3px 0;list-style:none}
+#panel summary{cursor:pointer}
+#panel summary:hover{color:var(--ink)}
+#panel summary::-webkit-details-marker{display:none}
+#panel summary::before,#panel .nofold::before{content:"▸";font-size:11px;width:9px;flex:none}
+#panel details[open]>summary::before{content:"▾"}
+#panel .nofold{margin-top:12px;font-weight:400}
+#panel .nofold::before{content:""}
+#panel .fold .list{margin-top:2px}
 #panel .dep{font-size:12px;padding:3px 0;border-top:1px dotted var(--line)}
 #panel .dep small{display:block;color:var(--muted)}
+[data-q]{cursor:help}
+.card.x [data-q]{cursor:pointer}
+.list li.onq,.node .row.onq{background:color-mix(in srgb,var(--mc) 9%,#fff)}
+/* окно с полным текстом пункта: стоит сбоку, внутрь можно зайти мышью и прокрутить */
+#quote{position:fixed;z-index:19;background:var(--panel);border:1px solid #c9ced8;border-radius:10px;box-shadow:0 8px 28px rgba(20,25,40,.2);overflow:auto;overscroll-behavior:contain;font-size:13px;line-height:1.5}
+#quote .qh{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:9px 14px 7px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 14px}
+#quote .qh small{color:var(--muted)}
+#quote .qh p{flex-basis:100%;margin:2px 0 0;font-size:12px;color:var(--muted)}
+#quote .qb{padding:8px 14px 12px}
+#quote .qb h5{margin:12px 0 4px;font-size:12px;color:var(--muted)}
+#quote .qb h5:first-child{margin-top:0}
+#quote .qb p{margin:0 0 5px}
+#quote .qb p.li{padding-left:14px;text-indent:-11px}
+#quote .qb pre{margin:0;font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+#quote .qb img{display:block;width:100%}
+#quote mark{background:#ffeb9c;color:inherit;border-radius:2px;padding:1px 0}
+#quote table{border-collapse:collapse;width:100%;font-size:11.5px;line-height:1.35;margin:0 0 8px}
+#quote td{border:1px solid var(--line);padding:3px 6px;vertical-align:top;white-space:pre-line;overflow-wrap:break-word}
+#quote td.w{overflow-wrap:anywhere}
+#quote table.hd tr:first-child td{font-weight:600;background:#f3f4f7}
 [hidden]{display:none!important}
 #tip{position:fixed;pointer-events:none;background:#1d2330;color:#fff;font-size:12px;padding:6px 8px;border-radius:6px;max-width:340px;z-index:20;white-space:pre-line}
 @media (max-width:900px){
@@ -236,7 +265,9 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
   <div id="dockRow" hidden></div>
 </div>
 <div id="tip" hidden></div>
+<div id="quote" hidden></div>
 <script src="data.js?v=33fd3088"></script>
+<script src="quotes.js?v=be6185fa"></script>
 <script src="data-flk.js?v=bc90ac5b"></script>
 <script src="data-npm.js?v=fd85aab7"></script>
 <script src="data-obl.js?v=fc298eb0"></script>
@@ -274,7 +305,7 @@ const color = st => `var(--s${D.stages.indexOf(st)})`;
 const lab = r => (/^\d/.test(r.id) ? "п. " : /^[АБ]\./.test(r.id) ? "табл. " : "") + r.id;
 const flagOf = r => D.ui.flags[["вне","рек","доп"].find(f=>r.flags.includes(f))] || ["",""];
 const tipOf = r => `${lab(r)}: ${r.text}${flagOf(r)[1]?` (${flagOf(r)[1]})`:""}`;
-const aboutText = () => D.ui.about + `<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку, стрелки ← → тоже его двигают. Щелчок по карточке показывает тексты требований.</p>`;
+const aboutText = () => D.ui.about + `<p>Ползунок задаёт, насколько крупно требования склеиваются в одну проверку, стрелки ← → тоже его двигают. Щелчок по карточке показывает тексты требований.${D.quotes ? " Если навести мышь на требование, откроется полный текст пункта." : ""}</p>`;
 const filesOf = rs => Object.keys(D.ui.files).filter(f => rs.some(r => r.files.includes(f)));
 const pill = f => `<i class="pill" style="--c:${D.ui.files[f][1]}">${f}</i>`;
 const pills = (rs, cls) => { const f = filesOf(rs); return `<div class="${cls}" data-tip="${esc("Нужны: " + f.map(x=>D.ui.files[x][0]).join(", "))}">${f.map(pill).join("")}</div>`; };
@@ -290,13 +321,14 @@ function groupsAt(L){
   }
   return m;
 }
-const chips = rs => `<div class="chips">${rs.map(r=>`<span class="chip ${flagOf(r)[0]}" data-id="${esc(r.id)}" data-tip="${esc(tipOf(r))}">${esc(r.id)}</span>`).join("")}</div>`;
+const qa = r => D.quotes ? ` data-q="${esc(r.id)}"` : "";
+const chips = rs => `<div class="chips">${rs.map(r=>`<span class="chip ${flagOf(r)[0]}" data-id="${esc(r.id)}"${qa(r) || ` data-tip="${esc(tipOf(r))}"`}>${esc(r.id)}</span>`).join("")}</div>`;
 function olds(rs){
   const o = [...new Set(rs.flatMap(r=>r.ifc))], n = rs.filter(r=>r.new).length;
   const none = n ? `<span class="old none" data-tip="${esc(D.ui.noneTip + rs.filter(r=>r.new).map(r=>r.id).join(", "))}">${n===rs.length ? D.ui.noneAll : D.ui.noneSome + n}</span>` : "";
   return o.length || n ? `<div class="olds">${o.map(x=>`<span class="old" data-tip="${esc(x + ": " + D.ifcNames[x])}">${esc(x)}</span>`).join("")}${none}</div>` : "";
 }
-const list = rs => `<ul class="list">${rs.map(r=>`<li><b>${esc(lab(r))}</b> ${esc(r.text)}${flagOf(r)[1]?` <i>(${flagOf(r)[1]})</i>`:""}</li>`).join("")}</ul>`;
+const list = rs => `<ul class="list">${rs.map(r=>`<li${qa(r)}><b>${esc(lab(r))}</b> ${esc(r.text)}${flagOf(r)[1]?` <i>(${flagOf(r)[1]})</i>`:""}</li>`).join("")}</ul>`;
 function pathOf(r, L, skip){
   const out = [];
   for (let i = 4; i > L; i--){ const n = D.groups[r.lv[i]].name; if (n !== skip && !out.includes(n)) out.push(n); }
@@ -306,7 +338,7 @@ function pathOf(r, L, skip){
 /* ---------- таблички ---------- */
 function card(g, L){
   const c = color(g.st), r = g.reqs[0];
-  if (L === 0) return `<div class="card f" data-k="${esc(g.key)}" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}<div class="path">${esc(lab(r))} · ${esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500">${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
+  if (L === 0) return `<div class="card f" data-k="${esc(g.key)}" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}<div class="path">${esc(lab(r))} · ${esc(D.groups[r.lv[2]].name)}</div><div class="nm" style="font-weight:500"${qa(r)}>${esc(r.text)}</div>${flagOf(r)[1]?`<div class="meta">${flagOf(r)[1]}</div>`:""}${olds(g.reqs)}</div>`;
   const G = D.groups[g.key], p = pathOf(r, L, G.name);
   return `<div class="card x f" data-k="${esc(g.key)}" role="button" tabindex="0" style="--c:${c};--n:${filesOf(g.reqs).length}">${pills(g.reqs,"ft")}
     ${p?`<div class="path" title="${esc(p)}">${esc(p)}</div>`:""}<div class="nm">${esc(G.name)}</div>
@@ -336,7 +368,7 @@ function drawGraph(L){
   const rows = k => {
     const rs = gs.get(k).reqs;
     if (L >= 2) return "";
-    if (L === 0) return rs.map(r=>`<div class="row"><b>${esc(r.id)}</b> ${esc(r.text)}</div>`).join("");
+    if (L === 0) return rs.map(r=>`<div class="row"${qa(r)}><b>${esc(r.id)}</b> ${esc(r.text)}</div>`).join("");
     const ru = [...new Set(rs.map(r=>r.lv[1]))];
     return ru.length < 2 ? "" : ru.map(x=>`<div class="row"><b>•</b> ${esc(D.groups[x].name)}</div>`).join("");
   };
@@ -434,6 +466,7 @@ function cloud(n){
   $("world").querySelector("svg").append(e);
 }
 function select(k){
+  hideQuote();
   S.sel = k; focusOn(k);
   $("world").querySelectorAll(".cloud").forEach(e=>e.remove());
   $("world").querySelectorAll(".node").forEach(n=>{ n.classList.toggle("sel", n.dataset.k === k); if (n.dataset.k === k) cloud(n); });
@@ -444,10 +477,12 @@ function select(k){
     return;
   }
   const q = G.gs.get(k), g = D.groups[k];
-  const dep = (me, other) => { const l = G.g.edges.filter(e=>e[me]===k);
-    return l.map(e=>`<div class="dep">${esc(D.groups[e[other]].name)}<small>${EDGE[e.k][0]}${e.back?", взаимная зависимость":""}: ${esc(e.via.join("; "))}</small></div>`).join("") || `<div class="dep">нет</div>`; };
+  // требования открыты, связи всегда свёрнуты
+  const dep = (name, me, other) => { const l = G.g.edges.filter(e=>e[me]===k);
+    if (!l.length) return `<div class="nofold">${name}: нет</div>`;
+    return `<details class="fold"><summary>${name}: ${l.length}</summary>${l.map(e=>`<div class="dep">${esc(D.groups[e[other]].name)}<small>${EDGE[e.k][0]}${e.back?", взаимная зависимость":""}: ${esc(e.via.join("; "))}</small></div>`).join("")}</details>`; };
   P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">${KIND[g.kind]} · ${esc(D.groups[q.st].name)}</div><h3>${esc(g.name)}</h3>
-    ${g.why?`<div class="why">${esc(g.why)}</div>`:""}${pills(q.reqs,"ftrow")}${olds(q.reqs)}<h4>Требования: ${q.reqs.length}</h4>${list(q.reqs)}<h4>Опирается на</h4>${dep("b","a")}<h4>От неё зависят</h4>${dep("a","b")}`;
+    ${g.why?`<div class="why">${esc(g.why)}</div>`:""}${pills(q.reqs,"ftrow")}${olds(q.reqs)}<details class="fold" open><summary>Требования: ${q.reqs.length}</summary>${list(q.reqs)}</details>${dep("Опирается на","b","a")}${dep("От неё зависят","a","b")}`;
   P.scrollTop = 0;
 }
 
@@ -469,6 +504,7 @@ function legend(){
 }
 function bodyClass(){ const c = document.body.classList; c.toggle("t", S.m === "t"); c.toggle("g", S.m === "g"); Object.keys(S.show).forEach(k=>c.toggle("no-"+k, !S.show[k])); }
 function render(){
+  hideQuote();
   const l = D.levels[S.L];
   bodyClass();
   $("tables").hidden = S.m !== "t"; $("graph").hidden = S.m !== "g";
@@ -515,6 +551,7 @@ $("lv").onkeydown = e => {
 $("mode").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.m !== S.m){ S.m = b.dataset.m; render(); } };
 document.addEventListener("keydown", e => {
   if (document.body.classList.contains("fmode") || document.body.classList.contains("tmode") || document.body.classList.contains("gmode")) return;
+  if (e.key === "Escape" && !$("quote").hidden) return hideQuote();
   if (e.key === "Escape" && S.sel) return select(null);
   const c = e.target.closest(".card.x");
   if (c && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); c.classList.toggle("open"); }
@@ -615,6 +652,53 @@ document.addEventListener("mousemove", e => {
   tip.style.left = Math.max(4, Math.min(e.clientX+14, innerWidth-tip.offsetWidth-8))+"px";
   tip.style.top = (e.clientY+18+tip.offsetHeight > innerHeight ? e.clientY-tip.offsetHeight-10 : e.clientY+18)+"px";
 });
+
+/* ---------- полный текст пункта ---------- */
+let qAt = null, qTimer = 0;
+const mark = (t, ms) => ms.reduce((s, m) => s.replace(esc(m), x => `<mark>${x}</mark>`), esc(t));
+const paras = (t, ms) => t.startsWith("<?xml") ? `<pre>${esc(t.replace(/> </g, ">\n<"))}</pre>` : t.split("\n").map(l => `<p${/^[–-] /.test(l) ? ' class="li"' : ""}>${mark(l, ms)}</p>`).join("");
+// слова целиком, рвать можно только очень длинные (имена тегов, регулярные выражения)
+const cell = (t, ms, span) => `<td${span ? ` colspan="${span}"` : ""}${/\S{17}/.test(t) ? ' class="w"' : ""}>${mark(t, ms)}</td>`;
+const grid = (rows, ms, hd) => `<table${hd ? ' class="hd"' : ""}>${rows.map(r => `<tr>${r.map(c => Array.isArray(c) ? cell(c[0], ms, c[1]) : cell(c, ms)).join("")}</tr>`).join("")}</table>`;
+function quoteHtml(r, brief){
+  const Q = D.quotes, [parts, ms = []] = Q.of[r.id];
+  const body = parts.map(([kind, key], i) => {
+    if (kind === "c") return (i ? `<h5>п. ${esc(key)}</h5>` : "") + paras(Q.clauses[key], ms);
+    if (kind === "t") return `<h5>${esc(Q.tables[key].name)}</h5>` + grid(Q.tables[key].rows, ms, true);
+    if (kind === "a") return grid(Q.attrs[key].rows, ms) + Q.attrs[key].notes.map(n => paras(n, ms)).join("");
+    const a = Q.apps[key];
+    return `<h5>${esc(a.name)}</h5>` + a.items.map(x => typeof x === "string" ? paras(x, ms) : grid(x, ms, true)).join("") + (a.img ? `<img src="${a.img}" alt="${esc(a.name)}">` : "");
+  }).join("");
+  return `<div class="qh"><b>${esc(lab(r))}</b><small>Требования, ${Q.edition}</small>${brief ? `<p>${esc(r.text)}</p>` : ""}</div><div class="qb">${body}</div>`;
+}
+function showQuote(t){
+  const r = D.reqs.find(x => x.id === t.dataset.q), q = $("quote"); if (!r || !t.isConnected) return;
+  hideQuote(); qAt = t; t.classList.add("onq");
+  q.innerHTML = quoteHtml(r, t.classList.contains("chip"));   // на плашке виден только номер, поэтому сверху краткая суть
+  q.hidden = false; q.style.cssText = "";
+  const a = t.getBoundingClientRect(), b = (t.closest(".card,.node,#panel") || t).getBoundingClientRect();
+  const L = b.left - 14, R = innerWidth - b.right - 14, side = Math.max(L, R) >= 300, wide = q.querySelector("table,pre,img");
+  const w = Math.min(wide ? 720 : 480, side ? Math.max(L, R) : innerWidth - 16);
+  q.style.width = w + "px"; q.style.maxHeight = Math.min(innerHeight * .72, side ? 640 : Math.max(a.top, innerHeight - a.bottom) - 14) + "px";
+  const h = q.offsetHeight, below = innerHeight - a.bottom >= a.top;
+  q.style.left = (side ? (R >= L ? b.right + 6 : b.left - 6 - w) : 8) + "px";
+  q.style.top = (side ? Math.max(8, Math.min(a.top - 8, innerHeight - h - 8)) : below ? a.bottom + 6 : a.top - h - 6) + "px";
+  const m = q.querySelector("mark"), y = m && m.getBoundingClientRect().bottom - q.getBoundingClientRect().top;
+  if (y > h - 12) q.scrollTop = y - h / 2;
+}
+function hideQuote(){ clearTimeout(qTimer); qTimer = 0; if (qAt) qAt.classList.remove("onq"); qAt = null; $("quote").hidden = true; }
+document.addEventListener("mouseover", e => {
+  if (e.buttons) return;
+  const near = e.target.closest && e.target.closest("[data-q],[data-tip],#quote"), t = near && near.dataset.q ? near : null;
+  clearTimeout(qTimer);
+  if (t ? t === qAt : near && near.id === "quote") return;
+  qTimer = setTimeout(() => t ? showQuote(t) : hideQuote(), t ? 220 : 320);   // запас, чтобы довести мышь до окна
+});
+document.documentElement.addEventListener("mouseleave", () => { clearTimeout(qTimer); qTimer = setTimeout(hideQuote, 320); });
+document.addEventListener("scroll", e => { if (e.target.id !== "quote") hideQuote(); }, true);
+gr.addEventListener("wheel", e => { if (!e.target.closest("#panel")) hideQuote(); }, {passive:true});
+gr.addEventListener("pointerdown", e => { if (!e.target.closest("#panel")) hideQuote(); });
+
 if (HASH){ S.m = HASH[2] === "graph" ? "g" : "t"; S.L = +HASH[3]; }
 ticks(); render();
 // панель слева сменила модуль: если для него есть проверки, показываем их на том же уровне и в том же виде
