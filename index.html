@@ -220,7 +220,6 @@ body:not(.no-far) .focus .e.c.far{opacity:.05}
 .th small,.rh small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
 .rh{left:12px;width:112px;font-size:13.5px;line-height:1.25;font-weight:600;color:var(--c)}
 .lost{color:#a33;font-size:14px;width:max-content}
-#panel.left{right:auto;left:0;border-left:0;border-right:1px solid var(--line)}
 #dockIn>.kind{width:440px}
 #dockIn .opt{margin-top:10px}
 .cloud{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
@@ -525,7 +524,7 @@ function select(k){
   S.sel = k; focusOn(k);
   $("world").querySelectorAll(".cloud").forEach(e=>e.remove());
   $("world").querySelectorAll(".node").forEach(n=>{ n.classList.toggle("sel", n.dataset.k === k); if (n.dataset.k === k) cloud(n); });
-  const P = $("panel"); P.hidden = !k; P.classList.remove("left"); if (!k) return;
+  const P = $("panel"); P.hidden = !k; if (!k) return;
   if (k === REP){
     P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">итоговый узел</div><h3>${D.ui.repName}</h3>
       <div class="why">Сюда сходятся результаты всех проверок этого модуля: статус и комментарий по каждой. Дальше они входят в отчёт эксперту вместе с результатами других модулей.</div>`;
@@ -537,10 +536,6 @@ function select(k){
     if (!l.length) return `<div class="nofold">${name}: нет</div>`;
     return `<details class="fold"><summary>${name}: ${l.length}</summary>${l.map(e=>`<div class="dep">${esc(D.groups[e[other]].name)}<small>${EDGE[e.k][0]}${e.back?", взаимная зависимость":""}: ${esc(e.via.join("; "))}</small></div>`).join("")}</details>`; };
   const ctl = G.ctl && G.ctl.panel(k);
-  if (ctl){                                             // граф не двигаем: если панель закроет карточку последнего слоя, она открывается слева
-    const b = gr.getBoundingClientRect(), n = [...$("world").querySelectorAll(".node")].find(x => x.dataset.k === k).getBoundingClientRect();
-    P.classList.toggle("left", n.right > b.right - P.offsetWidth && n.left > b.left + P.offsetWidth);
-  }
   P.innerHTML = `<button class="x" aria-label="Закрыть">×</button><div class="meta">${KIND[g.kind]} · ${esc(D.groups[q.st].name)}</div><h3>${esc(g.name)}</h3>
     ${g.why?`<div class="why">${esc(g.why)}</div>`:""}${ctl ? ctl.note : ""}${pills(q.reqs,"ftrow")}${olds(q.reqs)}<details class="fold" open><summary>Требования: ${q.reqs.length}</summary>${list(q.reqs)}</details>${ctl ? ctl.deps : dep("Опирается на","b","a") + dep("От неё зависят","a","b")}`;
   P.scrollTop = 0;
