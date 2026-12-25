@@ -217,7 +217,7 @@
   header.insertAdjacentHTML("beforeend", `<div id="gtitle"><b>Транспорт (СТО): GeoPackage</b><div>исходные данные, схема и проверки</div></div>
     <div id="gtabs">${TABS.map(([k,t]) => `<button type="button" data-t="${k}">${t}</button>`).join("")}</div>`);
   const view = document.createElement("div"); view.id = "gview"; $("dock").before(view);
-  const VIEWS = [["cards","Карточки"],["graph","Граф"],["table","Таблицы"]];
+  const VIEWS = [["graph","Граф"],["table","Таблицы"],["cards","Карточки"]];
   header.insertAdjacentHTML("beforeend", `<div class="seg" id="gseg">${VIEWS.map(([k,n]) => `<button type="button" data-v="${k}">${n}</button>`).join("")}</div>`);
   $("dock").insertAdjacentHTML("afterend", `<div id="gdock"><button type="button" id="gdockBtn" aria-label="Условные обозначения" title="Условные обозначения" aria-expanded="false" aria-controls="gdockRow"><svg width="14" height="8" viewBox="0 0 14 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 7l6-6 6 6"/></svg></button><div id="gdockRow" hidden></div></div>`);
   const dockVar = () => document.documentElement.style.setProperty("--gdock", $("gdockRow").offsetHeight + "px");

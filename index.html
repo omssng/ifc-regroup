@@ -51,11 +51,13 @@ body[data-mod=other] #blob,body.fmode #blob{display:none}
 /* верхняя панель в покое показывает только выбранный уровень, остальное проявляется при наведении; ползунок по центру */
 header{position:relative}
 #mode{position:absolute;right:28px;top:50%;transform:translateY(-50%);display:flex;align-items:center}
-#modeCap{margin:0 9px 0 18px;font-size:13px;color:var(--muted);cursor:default;user-select:none}
+#modeCap{margin-right:9px;font-size:13px;color:var(--muted);cursor:default;user-select:none}
 #mode.g #modeCap{color:var(--ink)}
+#modeCap+.seg{margin-right:14px}
 #modeCap+.seg button+button{border-left:1px solid #cfd3dc}
 #mode.tight button{padding:4px 9px}
-#mode.tight #modeCap{margin:0 7px 0 11px}
+#mode.tight #modeCap{margin-right:7px}
+#mode.tight #modeCap+.seg{margin-right:9px}
 #mode.drop{top:calc(100% + 10px);transform:none}
 .ticks button:not(.on),#mode{opacity:0;transition:opacity .18s}
 header:hover .ticks button,header:hover #mode,
@@ -197,7 +199,7 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 .focus .node:not(.hi){opacity:.18}
 .focus .e{opacity:.04}
 .focus .e.hi{opacity:.95;stroke-width:2.2}
-/* граф управления: слои и таблица */
+/* граф управления: блоки и таблица */
 :root{--c-main:#4a5263;--c-more:#d9821a}
 .e.c{opacity:.85;stroke:var(--c-more);stroke-width:1.8}
 .e.c.main{stroke:var(--c-main);stroke-width:2.6}
@@ -304,8 +306,8 @@ body:not(.no-far) .focus .e.c.far{opacity:.05}
 <script src="data-flk.js?v=bc90ac5b"></script>
 <script src="data-npm.js?v=fd85aab7"></script>
 <script src="data-obl.js?v=fc298eb0"></script>
-<script src="gates.js?v=6c03807f"></script>
-<script src="control.js?v=a8f0bb22"></script>
+<script src="gates.js?v=bcac1d83"></script>
+<script src="control.js?v=f333e70f"></script>
 <script>
 // модули, у которых есть разложенные проверки; подписи, зависящие от модуля, лежат в ui
 const IFC_UI = {
@@ -351,8 +353,8 @@ try { Object.assign(S.show, JSON.parse(localStorage.getItem("regroup-show") || "
 const KINDS = {
   data:{btn:"Данные", hash:"graph", title:"Граф данных (зависимости по данным)",
     text:"Линия значит: проверка опирается на сведения, которые устанавливает другая. Например, раздел ЦИМ известен из имени файла. По этому графу видно, какие проверки заденет правка требования или соседней проверки."},
-  layers:{btn:"Слои", hash:"layers", title:"Граф управления (зависимости по управлению), слои",
-    text:"Линия значит одно: вторую проверку не запускаем, пока не пройдена первая. Сами проверки автономны, каждая заново читает файлы. Слои это ярусно-параллельная форма графа: проверки одного слоя друг друга не ждут, их можно запускать одновременно."},
+  layers:{btn:"Блоки", hash:"layers", title:"Граф управления (зависимости по управлению), блоки",
+    text:"Линия значит одно: вторую проверку не запускаем, пока не пройдена первая. Сами проверки автономны, каждая заново читает файлы. Блок это проверки с общим условием запуска. Колонки слева направо это слои (ярусно-параллельная форма графа): проверки одного слоя друг друга не ждут, их можно запускать одновременно."},
   table:{btn:"Таблица", hash:"steps", title:"Граф управления (зависимости по управлению), таблица",
     text:"Тот же порядок запуска, разложенный по строкам и столбцам: строка это стадия, столбец это шаг. На карточке написано, какой отдельной проверки она ждёт. Линии скрыты, их включает галочка слева. Сами проверки автономны, каждая заново читает файлы."},
 };
@@ -363,8 +365,8 @@ function modes(){
   const own = hasControl(), box = $("mode"), btn = (m, name, g, tip) => `<button data-m="${m}"${g ? ` data-g="${g}" data-tip="${esc(tip)}"` : ""}>${name}</button>`;
   if (box.dataset.own !== String(own)){
     box.dataset.own = own;
-    box.innerHTML = own ? `<div class="seg">${btn("t", "Карточки")}</div><span id="modeCap">Граф</span><div class="seg" role="group" aria-labelledby="modeCap">${Object.entries(KINDS).map(([k, v]) => btn("g", v.btn, k, v.title + "\n" + v.text)).join("")}</div>`
-      : `<div class="seg">${btn("t", "Карточки")}${btn("g", "Граф")}</div>`;
+    box.innerHTML = own ? `<span id="modeCap">Граф</span><div class="seg" role="group" aria-labelledby="modeCap">${Object.entries(KINDS).map(([k, v]) => btn("g", v.btn, k, v.title + "\n" + v.text)).join("")}</div><div class="seg">${btn("t", "Карточки")}</div>`
+      : `<div class="seg">${btn("g", "Граф")}${btn("t", "Карточки")}</div>`;
   }
   box.classList.toggle("g", S.m === "g");
   box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === S.m && (!b.dataset.g || b.dataset.g === S.g)));
@@ -558,12 +560,12 @@ function legend(){
     col("Стадии", D.stages.map(s=>li(`<i class="sw" style="background:${color(s)}"></i>`, esc(s))).join("")) +
     (S.m === "t"
       ? col("Требования", ["","rec","dop","out"].map((c,i) => li(chip(c, D.ui.chips[i]), D.ui.chipNames[i])).join(""))
-      : kindNow() !== "data" ? `<div><h4>Порядок запуска</h4>${li(`<i class="ln" style="border-color:var(--c-main)"></i>`, "открывает целую группу проверок") + li(`<i class="ln" style="border-color:var(--c-more)"></i>`, "ждёт ещё одну отдельную проверку") + li(`<i class="ln" style="border-color:var(--c-more);border-top-style:dashed"></i>`, "предложение, в карточках ещё нет")
-          + li(`<i class="sw" style="border:2px solid var(--c-main)"></i>`, "без неё не запускается целая группа")}<div class="opt">${box("far", "показывать скрытые связи")}</div></div>`
+      : kindNow() !== "data" ? `<div><h4>Порядок запуска</h4>${li(`<i class="ln" style="border-color:var(--c-main)"></i>`, "открывает целый блок проверок") + li(`<i class="ln" style="border-color:var(--c-more)"></i>`, "ждёт ещё одну отдельную проверку") + li(`<i class="ln" style="border-color:var(--c-more);border-top-style:dashed"></i>`, "предложение, в карточках ещё нет")
+          + li(`<i class="sw" style="border:2px solid var(--c-main)"></i>`, "без неё не запускается целый блок")}<div class="opt">${box("far", "показывать скрытые связи")}</div></div>`
       : col("Связи", Object.entries(EDGE).map(([k,v])=>li(line(k), `${v[0]}: ${v[1]}`)).join("") + li(line("back",1), "взаимная зависимость: блоки нужны друг другу"))) +
     `<div class="both"><h4>Показывать на карточках</h4>${box("ifc", `<i class="old">${D.ui.refExample}</i>${D.ui.refTitle}`) + box("none", `<i class="old none">${D.ui.noneExample}</i>${D.ui.noneTitle}`)}` +
       `<div class="sub"><h4>${box("files","какие файлы нужны")}</h4><div class="fl">${Object.entries(D.ui.files).map(([k,v])=>li(pill(k), v[0])).join("")}</div></div></div>` +
-    (S.m === "g" && hasControl() ? `<div class="txt kind"><h4>${KINDS[S.g].title}</h4><p>${KINDS[S.g].text}${S.g !== "data" && S.L > 2 ? " Когда проверки склеены, блок ждёт всё, чего ждёт хотя бы одна проверка внутри него." : ""}</p><p>${WHY2}</p></div>` : "") +
+    (S.m === "g" && hasControl() ? `<div class="txt kind"><h4>${KINDS[S.g].title}</h4><p>${KINDS[S.g].text}${S.g !== "data" && S.L > 2 ? " Когда проверки склеены, карточка ждёт всё, чего ждёт хотя бы одна проверка внутри неё." : ""}</p><p>${WHY2}</p></div>` : "") +
     `<div class="txt"><h4>${D.ui.title}</h4>${aboutText()}</div></div>`;
 }
 function bodyClass(){ const c = document.body.classList; c.toggle("t", S.m === "t"); c.toggle("g", S.m === "g"); Object.keys(S.show).forEach(k=>c.toggle("no-"+k, !S.show[k])); }
@@ -787,9 +789,9 @@ addEventListener("modulechange", e => {
 </script>
 <script src="data-form.js?v=5cd40fe0"></script>
 <script src="trm.js?v=62b13d42"></script>
-<script src="geo.js?v=8bcf0809"></script>
+<script src="geo.js?v=fde32643"></script>
 <script src="side.js?v=4e719319"></script>
-<script src="form.js?v=7b6916d7"></script>
+<script src="form.js?v=0e386257"></script>
 <script src="search.js?v=3f6f9e01"></script>
 </body>
 </html>

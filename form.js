@@ -10,7 +10,7 @@
   const condById = new Map(F.conds.map(c => [c.id, c]));
   const typeById = new Map(F.types.map(t => [t.id, t]));
   const MARK = {"О":["●","обязательное"], "УО":["◐","обязательное при условии"], "НО":["○","необязательное"], "С":["Σ","форма считает сама"]};
-  const VIEWS = {form:"Форма", cards:"Карточки", graph:"Граф", matrix:"Матрица"};
+  const VIEWS = {form:"Форма", graph:"Граф", matrix:"Матрица", cards:"Карточки"};
   const S = {on:false, view:"form", type:"САГР", sel:null, step:1, hidden:false, drv:{}, agreed:false};
   const resetDrivers = () => Object.entries(F.radio).forEach(([k, v]) => S.drv[k] = v[0][0]);
   resetDrivers();

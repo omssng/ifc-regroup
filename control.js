@@ -1,4 +1,4 @@
-// Граф управления: какую проверку не запускают, пока не пройдена другая. Два вида: слои и таблица.
+// Граф управления: какую проверку не запускают, пока не пройдена другая. Два вида: блоки и таблица.
 // Связи записаны в gates.js между проверками; для остальных положений ползунка они собираются отсюда же.
 window.CONTROL = (() => {
   const W = window.GATES, GX = 110, SX = 14, GY = 12, PAD = 14, HEAD = 34;
@@ -60,7 +60,7 @@ window.CONTROL = (() => {
   function finish(w, m, W1, H1, lines){
     const mk = (id, c, s) => `<marker id="${id}" viewBox="0 -4 8 8" refX="7" markerUnits="userSpaceOnUse" markerWidth="${s}" markerHeight="${s}" orient="auto"><path d="M0,-4L8,0L0,4Z" fill="${c}"/></marker>`;
     w.querySelector(".node").insertAdjacentHTML("beforebegin", `<svg width="${W1}" height="${H1}"><defs>${mk("c-main","var(--c-main)",14)}${mk("c-more","var(--c-more)",10)}</defs>${lines.map(([e, d, far, f], i) => {
-      const cls = `${e.main ? " main" : " more"}${e.idea ? " idea" : ""}${far ? " far" : ""}`, tip = `${m.U.get(e.a).name} → ${f ? `группа «${f.name}»` : m.U.get(e.b).name}\n${f ? "общее условие: " + f.when : e.via.slice(0, 4).join("\n") + (e.via.length > 4 ? `\nи ещё ${e.via.length - 4}` : "")}`;
+      const cls = `${e.main ? " main" : " more"}${e.idea ? " idea" : ""}${far ? " far" : ""}`, tip = `${m.U.get(e.a).name} → ${f ? `блок «${f.name}»` : m.U.get(e.b).name}\n${f ? "общее условие: " + f.when : e.via.slice(0, 4).join("\n") + (e.via.length > 4 ? `\nи ещё ${e.via.length - 4}` : "")}`;
       return `<path class="e c${cls}" data-i="${i}" d="${d}" marker-end="url(#c-${e.main ? "main" : "more"})"/><path class="hit${far ? " far" : ""}" data-i="${i}" d="${d}" data-tip="${esc(tip)}"/>`; }).join("")}</svg>`);
     if (m.lost) w.insertAdjacentHTML("beforeend", `<div class="lost" style="left:0;top:${H1 + 12}px">Порядок запуска не совпадает с данными. ${esc(m.lost)}</div>`);
     const focus = k => {
@@ -80,7 +80,7 @@ window.CONTROL = (() => {
       deps:dep("Ждёт", [...u.in.values()].sort((a, b) => m.U.get(a.a).d - m.U.get(b.a).d).map(e => [m.U.get(e.a).name, e.via.join("; ")])) + dep("Без неё не запустятся", [...u.down].map(x => m.U.get(x)).sort((a, b) => a.d - b.d || a.rank - b.rank).map(x => [x.name, ""]))};
   }
 
-  /* ---------- слои ---------- */
+  /* ---------- блоки ---------- */
   // карточки рамки по колонкам: кого ждут другие, стоит справа; кто сам ждёт отдельную проверку, слева внизу. Так линии не идут под карточками
   function split(us, c){
     const by = (a, b) => a.rank - b.rank, src = us.filter(u => u.gives).sort(by), tgt = us.filter(u => u.needs && !u.gives), rest = us.filter(u => !u.gives && !u.needs);
