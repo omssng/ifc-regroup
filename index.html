@@ -200,10 +200,10 @@ body[data-mod=other]>header #hbar,body[data-mod=other] #lv,body[data-mod=other] 
 .focus .e{opacity:.04}
 .focus .e.hi{opacity:.95;stroke-width:2.2}
 /* граф управления: блоки и таблица */
-:root{--c-main:#4a5263;--c-more:#d9821a}
+:root{--c-main:#4a5263;--c-more:#d9821a;--c-idea:#7a4fd0}
 .e.c{opacity:.85;stroke:var(--c-more);stroke-width:1.8}
 .e.c.main{stroke:var(--c-main);stroke-width:2.6}
-.e.c.idea{stroke-dasharray:5 4}
+.e.c.idea{stroke:var(--c-idea);stroke-dasharray:6 4}
 .e.c.far,.hit.far{display:none}
 body:not(.no-far) .e.c.far{display:inline;opacity:.33}
 body:not(.no-far) .hit.far{display:inline}
@@ -213,10 +213,11 @@ body:not(.no-far) .focus .e.c.far{opacity:.05}
 .focus .hit.far.hi{display:inline}
 .node.gate{border-color:var(--c-main);box-shadow:0 0 0 1px var(--c-main)}
 .node .far{font-size:10.5px;line-height:1.3;color:#a55f0c;margin-top:4px}
+.node .far.idea{color:#6a41bd}
 .cbox,.tb,.tv,.tr,.th,.rh,.lost{position:absolute}
 .cbox,.tb{border:1.5px solid #c3c9d4;border-radius:12px;background:#fafbfc}
-.cbox h2{font-size:15px;margin:8px 14px 0}
-.cbox h2 small{font-size:12px;font-weight:400;color:var(--muted);margin-left:9px}
+.cbox h2{font-size:15px;margin:8px 0 0 14px;white-space:nowrap}
+.cbox h2 small{font-size:12px;font-weight:400;color:var(--muted);margin-left:7px}
 .cbox h3{position:absolute;left:14px;margin:0;font-size:12px;color:var(--muted)}
 .tv{top:0;border-left:1px solid var(--line)}
 .tr{left:0;border-top:1px solid var(--line)}
@@ -306,8 +307,8 @@ body:not(.no-far) .focus .e.c.far{opacity:.05}
 <script src="data-flk.js?v=bc90ac5b"></script>
 <script src="data-npm.js?v=fd85aab7"></script>
 <script src="data-obl.js?v=fc298eb0"></script>
-<script src="gates.js?v=bcac1d83"></script>
-<script src="control.js?v=f333e70f"></script>
+<script src="gates.js?v=c0d647b3"></script>
+<script src="control.js?v=f5cf0505"></script>
 <script>
 // модули, у которых есть разложенные проверки; подписи, зависящие от модуля, лежат в ui
 const IFC_UI = {
@@ -346,7 +347,7 @@ const aboutText = () => D.ui.about + `<p>Ползунок задаёт, наск
 const filesOf = rs => Object.keys(D.ui.files).filter(f => rs.some(r => r.files.includes(f)));
 const pill = f => `<i class="pill" style="--c:${D.ui.files[f][1]}">${f}</i>`;
 const pills = (rs, cls) => { const f = filesOf(rs); return `<div class="${cls}" data-tip="${esc("Нужны: " + f.map(x=>D.ui.files[x][0]).join(", "))}">${f.map(pill).join("")}</div>`; };
-const S = {L:2, m:"t", sel:null, show:{files:true, ifc:true, none:true, far:false}, g:"data"};
+const S = {L:2, m:"t", sel:null, show:{files:true, ifc:true, none:true, idea:true, far:false}, g:"data"};
 try { Object.assign(S.show, JSON.parse(localStorage.getItem("regroup-show") || "{}")); } catch (e) {}
 
 // типы графа. Граф управления есть только там, где записан порядок запуска (gates.js), то есть у IFC-чекера
@@ -354,9 +355,9 @@ const KINDS = {
   data:{btn:"Данные", hash:"graph", title:"Граф данных (зависимости по данным)",
     text:"Линия значит: проверка опирается на сведения, которые устанавливает другая. Например, раздел ЦИМ известен из имени файла. По этому графу видно, какие проверки заденет правка требования или соседней проверки."},
   layers:{btn:"Блоки", hash:"layers", title:"Граф управления (зависимости по управлению), блоки",
-    text:"Линия значит одно: вторую проверку не запускаем, пока не пройдена первая. Сами проверки автономны, каждая заново читает файлы. Блок это проверки с общим условием запуска. Колонки слева направо это слои (ярусно-параллельная форма графа): проверки одного слоя друг друга не ждут, их можно запускать одновременно."},
+    text:"Линия значит одно: вторую проверку не запускаем, пока не пройдена первая, иначе она теряет смысл. Результатов проверки друг другу не передают, общие у них только открытая модель и её геометрия. Блок это проверки с общим условием запуска. Колонки слева направо это слои (ярусно-параллельная форма графа): проверки одного слоя друг друга не ждут, их можно запускать одновременно."},
   table:{btn:"Таблица", hash:"steps", title:"Граф управления (зависимости по управлению), таблица",
-    text:"Тот же порядок запуска, разложенный по строкам и столбцам: строка это стадия, столбец это шаг. На карточке написано, какой отдельной проверки она ждёт. Линии скрыты, их включает галочка слева. Сами проверки автономны, каждая заново читает файлы."},
+    text:"Тот же порядок запуска, разложенный по строкам и столбцам: строка это стадия, столбец это шаг. На карточке написано, какой отдельной проверки она ждёт, предположения выделены цветом. Линии скрыты, их включает галочка слева. Результатов проверки друг другу не передают, общие у них только открытая модель и её геометрия."},
 };
 const WHY2 = "Почему графа два: в теории программ зависимость по данным и зависимость по управлению это разные вещи. Первая отвечает, на чьи сведения опирается шаг, вторая, запускать ли его вообще. Вместе они составляют граф зависимостей программы (Program Dependence Graph; Ferrante, Ottenstein, Warren, 1987).";
 const hasControl = () => modId === "m241", kindNow = () => hasControl() ? S.g : "data";
@@ -560,8 +561,8 @@ function legend(){
     col("Стадии", D.stages.map(s=>li(`<i class="sw" style="background:${color(s)}"></i>`, esc(s))).join("")) +
     (S.m === "t"
       ? col("Требования", ["","rec","dop","out"].map((c,i) => li(chip(c, D.ui.chips[i]), D.ui.chipNames[i])).join(""))
-      : kindNow() !== "data" ? `<div><h4>Порядок запуска</h4>${li(`<i class="ln" style="border-color:var(--c-main)"></i>`, "открывает целый блок проверок") + li(`<i class="ln" style="border-color:var(--c-more)"></i>`, "ждёт ещё одну отдельную проверку") + li(`<i class="ln" style="border-color:var(--c-more);border-top-style:dashed"></i>`, "предложение, в карточках ещё нет")
-          + li(`<i class="sw" style="border:2px solid var(--c-main)"></i>`, "без неё не запускается целый блок")}<div class="opt">${box("far", "показывать скрытые связи")}</div></div>`
+      : kindNow() !== "data" ? `<div><h4>Порядок запуска</h4>${li(`<i class="ln" style="border-color:var(--c-main)"></i>`, "открывает целый блок проверок") + li(`<i class="ln" style="border-color:var(--c-more)"></i>`, "ждёт ещё одну отдельную проверку")
+          + li(`<i class="sw" style="border:2px solid var(--c-main)"></i>`, "без неё не запускается целый блок")}<div class="opt">${box("idea", `<i class="ln" style="border-color:var(--c-idea);border-top-style:dashed"></i>предполагаемые связи, нигде не записаны`)}${box("far", "показывать скрытые связи")}</div></div>`
       : col("Связи", Object.entries(EDGE).map(([k,v])=>li(line(k), `${v[0]}: ${v[1]}`)).join("") + li(line("back",1), "взаимная зависимость: блоки нужны друг другу"))) +
     `<div class="both"><h4>Показывать на карточках</h4>${box("ifc", `<i class="old">${D.ui.refExample}</i>${D.ui.refTitle}`) + box("none", `<i class="old none">${D.ui.noneExample}</i>${D.ui.noneTitle}`)}` +
       `<div class="sub"><h4>${box("files","какие файлы нужны")}</h4><div class="fl">${Object.entries(D.ui.files).map(([k,v])=>li(pill(k), v[0])).join("")}</div></div></div>` +
