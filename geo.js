@@ -394,11 +394,51 @@
   // В плитках OpenFreeMap соседние здания одной высоты склеены в один объект, поэтому делим по отдельным контурам, а не по объектам.
   // Мельче 14-го масштаба здания рисуются прямо из плиток, без деления.
   const EXTR = {"fill-extrusion-color":"#fff", "fill-extrusion-opacity":1, "fill-extrusion-height":["coalesce",["get","render_height"],6], "fill-extrusion-base":["coalesce",["get","render_min_height"],0]};
+  // рёбра зданий: тонкие линии в объёме, свой слой WebGL поверх зданий с общим буфером глубины
+  const EDGES = (() => {
+    let gl, prog, buf, n = 0, origin = null, pending = [];
+    const VS = "attribute vec3 p; uniform mat4 u; void main(){ gl_Position = u * vec4(p, 1.0); gl_Position.z -= 0.00004 * gl_Position.w; }";
+    const FS = "precision mediump float; void main(){ gl_FragColor = vec4(0.42, 0.45, 0.5, 1.0) * 0.38; }";
+    // отрезки в метрах относительно начала, чтобы не терять точность float32
+    function upload(list){
+      if (!gl){ pending = list; return; }
+      const o = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter(), 0), k = o.meterInMercatorCoordinateUnits(), out = new Float32Array(list.length * 6); let i = 0;
+      list.forEach(([x, y, z, u, v, w]) => [[x, y, z], [u, v, w]].forEach(([a, b, c]) => { const m = maplibregl.MercatorCoordinate.fromLngLat([a, b], 0); out[i++] = (m.x - o.x) / k; out[i++] = (m.y - o.y) / k; out[i++] = c; }));
+      origin = [o.x, o.y, k]; n = list.length * 2;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, out, gl.STATIC_DRAW);
+      map.triggerRepaint();
+    }
+    const layer = () => ({id:"osm3d-e", type:"custom", renderingMode:"3d",
+      onAdd(m, g){
+        gl = g; const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+        prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+        buf = gl.createBuffer(); n = 0; upload(pending);
+      },
+      onRemove(){ gl = null; n = 0; },
+      render(g, args){
+        if (!n || !S.d3 || map.getZoom() < 14) return;
+        // матрица карты, сдвинутая в начало отрезков; размеры в метрах переводятся в единицы меркатора
+        const M = args.defaultProjectionData?.mainMatrix || args.modelViewProjectionMatrix || args, [ox, oy, k] = origin, U = new Float32Array(16);
+        for (let r = 0; r < 4; r++){ U[r] = M[r] * k; U[4 + r] = M[4 + r] * k; U[8 + r] = M[8 + r] * k; U[12 + r] = M[r] * ox + M[4 + r] * oy + M[12 + r]; }
+        g.useProgram(prog); g.uniformMatrix4fv(g.getUniformLocation(prog, "u"), false, U);
+        const loc = g.getAttribLocation(prog, "p"); g.bindBuffer(g.ARRAY_BUFFER, buf); g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 3, g.FLOAT, false, 0, 0);
+        g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(false);
+        g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+        g.drawArrays(g.LINES, 0, n);
+      }});
+    return {layer, set:upload};
+  })();
+  // плитки 14-го масштаба режут здания по линии в 64 единицах за краем плитки (4096 единиц); такие отрезки не рёбра
+  const TILE = 2 ** 14 * 4096, onCut = t => { const r = ((t % 4096) + 4096) % 4096; return Math.abs(r - 64) < .6 || Math.abs(r - 4032) < .6; };
+  function clipSeg(p, q){
+    const a = maplibregl.MercatorCoordinate.fromLngLat(p), b = maplibregl.MercatorCoordinate.fromLngLat(q);
+    return Math.abs(a.x - b.x) * TILE < .01 && onCut(a.x * TILE) || Math.abs(a.y - b.y) * TILE < .01 && onCut(a.y * TILE);
+  }
   function buildEnv(){
     const src = map.getSource("env-around"); if (!src) return;
     const none = fc([]);
-    if (!S.d3 || map.getZoom() < 14){ ["env-around","env-site","osm3d-sh"].forEach(x => map.getSource(x).setData(none)); return; }
-    const polys = sitePolys(), out = {around:[], site:[]}, sh = [];
+    if (!S.d3 || map.getZoom() < 14){ ["env-around","env-site","osm3d-sh"].forEach(x => map.getSource(x).setData(none)); EDGES.set([]); return; }
+    const polys = sitePolys(), out = {around:[], site:[]}, sh = [], ed = [], seen = new Set();
     const b = map.getBounds(), pad = .002, kx = 1 / (111320 * Math.cos(b.getCenter().lat * Math.PI / 180)), ky = 1 / 111320;
     map.querySourceFeatures("ofm", {sourceLayer:"building"}).forEach(f => {
       const pr = {render_height:f.properties.render_height, render_min_height:f.properties.render_min_height};
@@ -413,9 +453,21 @@
         const parts = [poly.map(q => q.map(([x, y]) => [x + dx, y + dy]))];
         poly.forEach(q => { for (let i = 1; i < q.length; i++){ const [x, y] = q[i-1], [u, v] = q[i]; parts.push([[[x,y],[u,v],[u+dx,v+dy],[x+dx,y+dy],[x,y]]]); } });
         sh.push({type:"Feature", properties:{}, geometry:{type:"MultiPolygon", coordinates:parts}});
+        // рёбра линиями: контур крыши и углы, чтобы соседние крыши не сливались
+        const top = (+pr.render_height || 6) + .05, low = +pr.render_min_height || 0;
+        poly.forEach(q => {
+          const cut = q.map((_, i) => i && clipSeg(q[i-1], q[i]));
+          for (let i = 1; i < q.length; i++){
+            if (cut[i]) continue;
+            const [x, y] = q[i-1], [u, v] = q[i], key = [x, y, u, v].map(z => z.toFixed(7)).join();
+            if (seen.has(key)) continue; seen.add(key);
+            ed.push([x, y, top, u, v, top]);
+            if (!cut[i > 1 ? i - 1 : q.length - 1]) ed.push([x, y, low, x, y, top]);
+          }
+        });
       });
     });
-    map.getSource("env-around").setData(fc(out.around)); map.getSource("env-site").setData(fc(out.site)); map.getSource("osm3d-sh").setData(fc(sh));
+    map.getSource("env-around").setData(fc(out.around)); map.getSource("env-site").setData(fc(out.site)); map.getSource("osm3d-sh").setData(fc(sh)); EDGES.set(ed);
   }
   function showEnv(){
     if (!map.getLayer("osm3d")) return;
@@ -440,10 +492,12 @@
       map.addLayer({id:"osm3d-far", type:"fill-extrusion", source:"ofm", "source-layer":"building", minzoom:13, maxzoom:14, paint:EXTR}, under);
       map.addLayer({id:"osm3d", type:"fill-extrusion", source:"env-around", minzoom:14, paint:EXTR}, under);
       map.addLayer({id:"osm3d-site", type:"fill-extrusion", source:"env-site", minzoom:14, paint:EXTR}, under);
+      map.addLayer(EDGES.layer(), under);
       map.setLight({anchor:"map", position:[1.5,315,40], intensity:.28});      // солнце с северо-запада, тени на юго-восток
       // тень рисуется после зданий: то, что под крышами и за стенами, отсекается глубиной, а наложения не темнеют
       map.addSource("osm3d-sh", {type:"geojson", data:fc([])});
       map.addLayer({id:"osm3d-sh", type:"fill-extrusion", source:"osm3d-sh", minzoom:14, paint:{"fill-extrusion-color":"#111827", "fill-extrusion-opacity":.24, "fill-extrusion-height":.15, "fill-extrusion-vertical-gradient":false}});
+      raiseFrames();
       const m = map; let wait = 0;
       const later = () => { clearTimeout(wait); wait = setTimeout(() => { if (S.d3 && m === map) showEnv(); }, 150); };
       map.on("moveend", later); map.on("sourcedata", e => { if (e.sourceId === "ofm" && e.tile) later(); });
@@ -469,7 +523,7 @@
     baseOp.clear();
     // пустая карта открывается на Москве в пределах МКАД, с данными на последнем загруженном
     const last = S.users[S.users.length - 1], box = !last ? [[37.35,55.56],[37.86,55.92]] : last.frame ? [[last.frame[0], last.frame[1]], [last.frame[2], last.frame[3]]] : boundsOf(last);
-    map = new maplibregl.Map({container:"gmapc", bounds:box, fitBoundsOptions:{padding:last ? 60 : 0, maxZoom:17}, attributionControl:false,
+    map = new maplibregl.Map({container:"gmapc", bounds:box, fitBoundsOptions:{padding:last ? 60 : 0, maxZoom:17}, attributionControl:false, canvasContextAttributes:{antialias:true},
       style:{version:8, glyphs:"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf", sources:Object.fromEntries(["osm","sat"].map(k => [k, {type:"raster", tiles:[TILES[k][0]], tileSize:256, maxzoom:19, attribution:TILES[k][1]}])),
         layers:[{id:"bg", type:"background", paint:{"background-color":"#f2f2f3"}},
           {id:"base-osm", type:"raster", source:"osm", paint:basePaint("base-osm")},
@@ -523,7 +577,7 @@
       return `<label><input type="checkbox" class="sw ${cls}"${c ? ` style="--c:${c.replace(/"/g, "&quot;")}"` : ""} data-base="${e.base}"${S.hiddenBase.has(e.base) ? "" : " checked"}><span>${esc(e.title)}</span><small>${e.n}</small></label>`; };
     const open = (key, def) => (S.open[key] ?? def) ? " open" : "";
     const files = S.users.filter(u => !u.frame).map(u => { const l = mine.filter(e => e.owner === u.id), h = head(u.id, u.title, l.length || u.features.length);
-      return l.length ? `<details class="top"${open(u.id, true)}><summary data-key="${u.id}">${h}</summary>${l.map(item).join("")}</details>` : `<div class="top one">${h}</div>`; }).join("");
+      return l.length ? `<details class="top"${open(u.id, false)}><summary data-key="${u.id}">${h}</summary>${l.map(item).join("")}</details>` : `<div class="top one">${h}</div>`; }).join("");
     const inner = names.map(g => { const l = rest.filter(e => e.group === g);
       return `<details${open("g:" + g, false)}><summary data-key="g:${esc(g)}"><input type="checkbox" data-grp="${esc(g)}" title="Включить или выключить всю группу">${esc(g)} <small>${l.length}</small></summary>${l.map(item).join("")}</details>`; }).join("");
     // исходные данные по десяти позициям; позиция без данных остаётся в списке серой строкой
@@ -573,13 +627,13 @@
   }
   function basesBlock(){
     const row = ([k, t]) => `<div class="row${S.bases[k] ? "" : " off"}"><label><input type="checkbox" data-bm="${k}"${S.bases[k] ? " checked" : ""}><span>${t}</span></label></div>`;
-    return `<details class="top bases${S.basesOff ? " off" : ""}"${S.open.bases ?? true ? " open" : ""}><summary data-key="bases"><input type="checkbox" data-bases title="Показать или скрыть"${S.basesOff ? "" : " checked"}><span>Подложка</span>${slider("bases", "Подложка")}</summary>${BASES.map(row).join("")}</details>`;
+    return `<details class="top bases${S.basesOff ? " off" : ""}"${S.open.bases ? " open" : ""}><summary data-key="bases"><input type="checkbox" data-bases title="Показать или скрыть"${S.basesOff ? "" : " checked"}><span>Подложка</span>${slider("bases", "Подложка")}</summary>${BASES.map(row).join("")}</details>`;
   }
   // окружение: объёмные здания по OpenStreetMap; в границах участка проекта по умолчанию скрыты
   function envBlock(){
     const has = sitePolys().length, all = S.env.around || (has && S.env.site);
     const row = (k, t, tip, dis) => `<div class="row${S.env[k] && !dis ? "" : " off"}"><label title="${tip}"><input type="checkbox" data-env="${k}"${S.env[k] ? " checked" : ""}${dis ? " disabled" : ""}><span>${t}</span></label></div>`;
-    return `<details class="top env${all ? "" : " off"}"${S.open.env ?? true ? " open" : ""}><summary data-key="env"><input type="checkbox" data-envall title="Показать или скрыть"${all ? " checked" : ""}><span>Окружение</span>${S.d3 ? "" : "<small>видно в 3D</small>"}</summary>`
+    return `<details class="top env${all ? "" : " off"}"${S.open.env ? " open" : ""}><summary data-key="env"><input type="checkbox" data-envall title="Показать или скрыть"${all ? " checked" : ""}><span>Окружение</span>${S.d3 ? "" : "<small>видно в 3D</small>"}</summary>`
       + row("around", "3D-здания окружения", "Объёмные здания по OpenStreetMap вокруг участка")
       + row("site", "3D-здания в границах участка", has ? "Существующие здания внутри кадастрового контура участка, по умолчанию скрыты" : "Загрузите геопакет с границей участка", !has) + `</details>`;
   }
@@ -647,8 +701,10 @@
   const ORDER = ["szz","land","heritage","buildings","schools","clinics","road_graph","bus_routes","stops","metro_entr"];
   // границы выдач и участка всегда поверх слоёв и файлов
   function raiseFrames(){
-    ["ofm-load","osm3d-far","osm3d","osm3d-site","osm3d-sh"].forEach(x => { if (map.getLayer(x)) map.moveLayer(x); });      // данные, добавленные в 3D, ложатся под объём, как и загруженные раньше
+    ["ofm-load","osm3d-far","osm3d","osm3d-site","osm3d-e","osm3d-sh"].forEach(x => { if (map.getLayer(x)) map.moveLayer(x); });      // данные, добавленные в 3D, ложатся под объём, как и загруженные раньше
     S.users.filter(u => u.frame).flatMap(u => [u.id + "-c", u.id + "-b"]).forEach(id => { if (map.getLayer(id)) map.moveLayer(id); });
+    // точечные значки и подписи поверх всего, в том числе объёмных зданий; порядок между ними сохраняется
+    map.getStyle().layers.filter(q => /^user\d+.*-p$/.test(q.id)).forEach(q => map.moveLayer(q.id));
   }
   const RED = "#d92d20";      // красные линии всегда красные
   const OFF = ["heritage","szz","bus_routes"];      // выключены по умолчанию
@@ -662,12 +718,11 @@
   const POS_RX = [[3, /границы (кластеров )?ппт/i], [4, /^красные линии|улично-дорожная сеть \((перспективная|планируемая|строящиеся)/i],
     [9, /^выходы метро|остановочные пункты \(существующие|железнодорожные станции/i]];
   const posOf = q => q.n3360 || (/архив/i.test(q.title) ? 0 : (POS_RX.find(([, rx]) => rx.test(q.title)) || [0])[0]);
-  // слои выдачи: включены исходные данные по 3360-ПП и основные слои города (участки, здания, школы, поликлиники),
-  // дополнительные слои каталога приходят выключенными
+  // слои выдачи: включены только исходные данные по 3360-ПП, остальные слои города загружаются выключенными
   function mkParts(num, layers){
     const parts = layers.filter(q => q.features.length).sort((a,b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id))
       .map(q => ({id:"user" + num + "_" + q.id, parent:"user" + num, base:q.id, group:GMAP[q.group] || q.group, title:q.title, color:/^красные линии/i.test(q.title) ? RED : q.color, crs:"WGS 84", features:q.features,
-        pos:posOf(q), off:!posOf(q) && (q.extra || q.id.startsWith("a_") || /^x\d/.test(q.id) || OFF.includes(q.id))}));
+        pos:posOf(q), off:!posOf(q)}));
     parts.forEach(q => { if (!S.seenBase.has(q.base)){ S.seenBase.add(q.base); if (q.off) S.hiddenBase.add(q.base); } });
     return parts;
   }
