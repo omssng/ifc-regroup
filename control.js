@@ -2,6 +2,7 @@
 // Связи записаны в gates.js между проверками; для остальных положений ползунка они собираются отсюда же.
 window.CONTROL = (() => {
   const W = window.GATES, GX = 110, SX = 14, GY = 12, PAD = 14, HEAD = 34;
+  const TW = 180;                                          // в таблице карточки уже, чем на остальных графах (NW)
   const SRC = {"код":"так записано в чекере", "карточка":"так записано в карточке", "предложение":"предложение, в карточках ещё нет"};
   const frameOf = new Map(W.frames.flatMap(f => f.blocks.flatMap(b => b.rows.flat().map(n => [n, [f, b.name]]))));
   const placed = [...Object.keys(W.gates), ...frameOf.keys()];
@@ -157,14 +158,15 @@ window.CONTROL = (() => {
   /* ---------- таблица: строка на стадию, столбец на шаг ---------- */
   function table(w, m, L, room){
     const show = u => [...u.in.values()].filter(e => !e.main || (!u.frame && !e.implied));
+    w.style.setProperty("--nw", TW + "px");
     cards(w, m, L, u => { const l = show(u); return l.length ? `<div class="far">ждёт: ${l.map(e => esc(m.U.get(e.a).name)).join(", ")}</div>` : ""; });
     const n = Math.max(...m.all.map(u => u.d)), LEFT = 132, TH = 50, first = u => u.gate ? 0 : u.gives ? 1 : u.needs ? 2 : 3;
     const cell = D.stages.map(s => Array.from({length:n}, (_, d) => m.all.filter(u => u.q.st === s && u.d === d + 1).sort((a, b) => first(a) - first(b) || a.rank - b.rank)));
-    const pack = (us, c) => { const h = Array(c).fill(0), pos = us.map(u => { const i = h.indexOf(Math.min(...h)), y = h[i]; h[i] += u.h + GY; return [u, i * (NW + SX), y]; }); return {pos, h:Math.max(0, ...h) - (us.length ? GY : 0)}; };
+    const pack = (us, c) => { const h = Array(c).fill(0), pos = us.map(u => { const i = h.indexOf(Math.min(...h)), y = h[i]; h[i] += u.h + GY; return [u, i * (TW + SX), y]; }); return {pos, h:Math.max(0, ...h) - (us.length ? GY : 0)}; };
     const most = Array.from({length:n}, (_, d) => Math.min(6, Math.max(1, ...cell.map(r => r[d].length)))), tall = cell.map(r => r.map((us, d) => Array.from({length:most[d]}, (_, c) => pack(us, c + 1).h)));
     // сколько карточек ставить в ряд на каждом шаге: перебираем и берём вариант, при котором таблица выходит крупнее
     let best = {k:0}; const cs = Array(n).fill(1);
-    const wide = c => c * NW + (c - 1) * SX + PAD * 2, high = r => Math.max(...cs.map((c, d) => tall[r][d][c-1])) + PAD * 2;
+    const wide = c => c * TW + (c - 1) * SX + PAD * 2, high = r => Math.max(...cs.map((c, d) => tall[r][d][c-1])) + PAD * 2;
     (function go(d){ if (d < n){ for (cs[d] = 1; cs[d] <= most[d]; cs[d]++) go(d + 1); cs[d] = 1; return; }
       const W1 = LEFT + sum(cs, wide), H1 = TH + sum(D.stages.map((_, r) => r), high), k = Math.min(room.w / W1, room.h / H1); if (k > best.k + 1e-6) best = {k, W:W1, H:H1, cs:[...cs]}; })(0);
     best.cs.forEach((c, d) => cs[d] = c);
@@ -178,7 +180,7 @@ window.CONTROL = (() => {
       y += high(r); });
     w.insertAdjacentHTML("afterbegin", html);
     const lines = []; m.all.forEach(u => u.in.forEach(e => { if (e.main && (u.frame || e.implied)) return; const a = m.U.get(e.a);
-      lines.push([e, `M${a.x + NW},${a.y + a.h / 2}${bend(a.x + NW, a.y + a.h / 2, u.x - 2, u.y + u.h / 2)}`, true]); }));
+      lines.push([e, `M${a.x + TW},${a.y + a.h / 2}${bend(a.x + TW, a.y + a.h / 2, u.x - 2, u.y + u.h / 2)}`, true]); }));
     finish(w, m, best.W, best.H, lines);
   }
   return {draw(L, kind, room){ const m = model(Math.max(2, L)); (kind === "table" ? table : layers)($("world"), m, L, room); }, model};
