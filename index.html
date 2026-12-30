@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
+<!-- запрет индексации: поисковики, сохранённая копия, фрагменты текста, картинки -->
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="yandex" content="noindex, nofollow, noarchive">
 <title>Перегруппировка требований к ЦИМ АГР по проверкам</title>
 <style>
 :root{
@@ -274,6 +278,7 @@ body:not(.no-far) .focus .e.c.far{opacity:.05}
 </style>
 </head>
 <body class="t">
+<!--noindex-->
 <aside id="side">
   <div id="sideHead">
     <b>Модули проверок</b>
@@ -794,5 +799,6 @@ addEventListener("modulechange", e => {
 <script src="side.js?v=4e719319"></script>
 <script src="form.js?v=0e386257"></script>
 <script src="search.js?v=3f6f9e01"></script>
+<!--/noindex-->
 </body>
 </html>
